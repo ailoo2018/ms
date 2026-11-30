@@ -307,7 +307,7 @@ router.post("/:domainId/checkout/payment-result", async (req, res) => {
         res.json(confirmRs);
 
     } catch (e) {
-        console.error("error: " + e.message)
+        logger.error("error: " + e.message)
         res.json({
             success: false,
             error: e.message,
