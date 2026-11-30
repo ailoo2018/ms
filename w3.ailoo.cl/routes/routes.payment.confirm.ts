@@ -308,6 +308,7 @@ router.post("/:domainId/checkout/payment-result", async (req, res) => {
 
     } catch (e) {
         logger.error("error: " + e.message)
+
         res.json({
             success: false,
             error: e.message,

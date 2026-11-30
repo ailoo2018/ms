@@ -2,6 +2,7 @@ import type {PaymentValidation, PaymentValidator} from "./paymentValidator.js";
 
 import transbankSdk from "transbank-sdk";
 import {getReferenceId, getReferenceType} from "../payments/confirm.payments.t.js";
+import logger from "@ailoo/shared-libs/logger";
 
 const { WebpayPlus, Options, IntegrationApiKeys, IntegrationCommerceCodes, Environment } = transbankSdk
 
@@ -13,16 +14,16 @@ const isProduction : boolean = process.env.NODE_ENV === 'production' && process.
 
 export class WebPayValidator implements PaymentValidator {
     async validate(token: string, paymentMethodType: number, domainId: number): Promise<PaymentValidation> {
-        const logMsg = `confirmWebPay222: ${token} | domainId: ${domainId} | env: ${process.env.NODE_ENV}`;
-        console.log(logMsg);
+        const logMsg = `confirmWebPay333: ${token} | domainId: ${domainId} | env: ${process.env.NODE_ENV}`;
+        logger.info(logMsg);
 
 
         const env : any = isProduction ? Environment.Production : Environment.Integration;
         const commerceCode : string = isProduction ? process.env.WEBPAY_COMMERCE_CODE : IntegrationCommerceCodes.WEBPAY_PLUS;
         const apiKey : string = isProduction ? process.env.WEBPAY_API_KEY : IntegrationApiKeys.WEBPAY;
 
-        console.log(`Using Env: ${env} with Commerce Code: ${commerceCode}`);
-        console.log(`env: ${env}`)
+        logger.info(`Using Env: ${env} with Commerce Code: ${commerceCode}`);
+        logger.info(`env: ${env}`)
 
         const tx = new WebpayPlus.Transaction(new Options(
             commerceCode,
