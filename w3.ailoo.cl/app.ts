@@ -98,7 +98,11 @@ app.use(ytRoutes);
 import reviewsRoutes from "./routes/account/review/reviews.routes.js";
 app.use(reviewsRoutes);
 
+import pointsRoutes from "./routes/account/points/points.routes.js";
+app.use(pointsRoutes);
+
 import {startReviewPointsJob} from "./services/reviewPointsService.js";
+import {startPointsNotificationJob} from "./services/pointsNotificationService.js";
 
 
 app.get('/', (req, res) => {
@@ -133,6 +137,7 @@ app.listen(app.get("port"), () => {
   console.log(`Env: ${process.env.NODE_ENV}`);
   console.log(`Env: ${process.env.ELASTICSEARCH}`);
   startReviewPointsJob();
+  startPointsNotificationJob();
 });
 
 export default app

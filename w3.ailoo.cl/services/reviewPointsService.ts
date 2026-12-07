@@ -161,6 +161,8 @@ async function processReview(connection: PoolConnection, review: RowDataPacket,
     if (awards.filter(a => a.ThisYear).length >= MAX_AWARDS_PER_YEAR)
         return reject("YEAR_LIMIT");
 
+    // Prefer the account the customer sees in their profile
+    ready.sort((a, b) => Number(b.partyId === review.PersonId) - Number(a.partyId === review.PersonId));
     const purchase = ready.find(p =>
         awards.filter(a => a.InvoiceId === p.invoiceId).length < MAX_AWARDS_PER_ORDER);
     if (!purchase)
@@ -172,7 +174,7 @@ async function processReview(connection: PoolConnection, review: RowDataPacket,
     const [movement] = await connection.query<ResultSetHeader>(`
         INSERT INTO customeraccountmovement (Date, AmountPrice, AmountCurrency, CustomerAccountId, Description)
         VALUES (NOW(), ?, 'CLP', ?, ?)`,
-        [points, accountId, `Puntos por opinar #${review.Id}: ${review.ProductName || ""}`.slice(0, 255)]);
+        [points, accountId, `Mundipesos por opinar #${review.Id}: ${review.ProductName || ""}`.slice(0, 255)]);
 
     await connection.query(`
         INSERT INTO reviewpoints (ReviewId, DomainId, Status, Points, PartyId, ProductKey, InvoiceId,
@@ -236,6 +238,46 @@ async function findPurchases(connection: PoolConnection, review: RowDataPacket,
         returnPeriodOver: r.ReturnPeriodOver === 1,
         returned: r.Returned === 1,
     }));
+}
+
+/** Rules shown by the storefront, so texts and code always match. */
+export function getReviewPointsProgram() {
+    return {
+        enabled: process.env.REVIEW_POINTS_MODE === "on",
+        commentPoints: POINTS_COMMENT,
+        photoPoints: POINTS_COMMENT_AND_PHOTO,
+        maxPerOrder: MAX_AWARDS_PER_ORDER,
+        maxPerYear: MAX_AWARDS_PER_YEAR,
+        returnDays: Number(process.env.REVIEW_POINTS_RETURN_DAYS || 30),
+        emailNotifications: process.env.POINTS_EMAIL_MODE === "on",
+    };
+}
+
+/** Points outcome of a customer's own reviews. Reviews without an entry do not take part. */
+export async function findReviewPoints(reviewIds: number[]): Promise<Map<number, { status: string, points: number }>> {
+    const result = new Map<number, { status: string, points: number }>();
+    if (reviewIds.length === 0 || process.env.REVIEW_POINTS_MODE !== "on")
+        return result;
+
+    try {
+        const [rows] = await pool.query<RowDataPacket[]>(`
+            SELECT r.Id, r.Comments, r.Model, rp.Status, rp.Points
+            FROM review r
+                     LEFT JOIN reviewpoints rp ON rp.ReviewId = r.Id
+            WHERE r.Id IN (?) AND r.Date >= ? AND r.State <> 1`, [reviewIds, process.env.REVIEW_POINTS_START]);
+
+        for (const r of rows) {
+            const expected = pointsForReview(r.Comments, r.Model);
+            result.set(r.Id, {
+                status: r.Status || (expected > 0 ? "PENDING" : "STARS_ONLY"),
+                points: r.Status ? r.Points : expected,
+            });
+        }
+    } catch (e) {
+        logger.error("Review points: unable to load the status: " + e.message);
+    }
+
+    return result;
 }
 
 /** Ids of the given reviews that earned points, so the site can label them. */

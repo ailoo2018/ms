@@ -7,3 +7,4 @@
 /packages/shared-libs/dist
 packages/shared-libs/dist
 packages/shared-libs/dist*
+/dataSources/data_sources_history.xml

@@ -120,6 +120,7 @@ from review r
          left outer join invoice i on i.ReceivedById = u.PersonId
          left outer join invoiceitem ii on i.Id = ii.InvoiceId
 where u.Id = ?
+  and r.IsDeleted = 0
   -- and r.State = 2
 group by r.Id
 order by r.Id desc;

@@ -1,7 +1,7 @@
 import {Router} from "express";
 import {listReviews,  reviewsStats} from "../db/reviews.js";
 import container from "../container/index.js";
-import {findRewardedReviewIds} from "../services/reviewPointsService.js";
+import {findRewardedReviewIds, getReviewPointsProgram} from "../services/reviewPointsService.js";
 
 
 const router = Router(); // Create a router instead of using 'app'
@@ -64,7 +64,6 @@ router.get("/:domainId/reviews/list", async (req, res, next) => {
             "name": r.PartyName
           },
           configuration,
-          // show: "Compra verificada - Recibio puntos por opinar"
           receivedPoints: rewardedIds.has(r.Id),
           product: product ? {
             id: product.id,
@@ -83,6 +82,10 @@ router.get("/:domainId/reviews/list", async (req, res, next) => {
     next(e)
   }
 
+})
+
+router.get("/:domainId/reviews/points-program", (req, res) => {
+  res.json(getReviewPointsProgram())
 })
 
 router.get("/:domainId/reviews/stats", async (req, res, next) => {
@@ -130,4 +133,4 @@ router.get("/:domainId/reviews/stats", async (req, res, next) => {
 })
 
 
-export default router
+export default router

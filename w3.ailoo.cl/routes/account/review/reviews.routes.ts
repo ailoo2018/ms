@@ -6,6 +6,7 @@ import {uploadImagesAilooCDN} from "../../../services/cdnService.js";
 import {Router} from "express";
 import {and, asc, desc, eq, ne} from "drizzle-orm";
 import schema from "../../../db/schema.js";
+import {findReviewPoints} from "../../../services/reviewPointsService.js";
 
 const router = Router(); // Create a router instead of using 'app'
 
@@ -45,7 +46,8 @@ router.get("/:domainId/account/reviews", validateJWT, async (req, res, next) => 
 
         const rows: any = await partyPendingReviewsByEmail(userDb.id, userDb.username, domainId)
 
-        const reviewsRows: any = await partyReviewed(userDb.username, domainId)
+        const reviewsRows: any = await partyReviewed(userDb.id, domainId)
+        const reviewPoints = await findReviewPoints(reviewsRows.map(r => r.Id))
 
 
         const pendingProducts = rows.map(r => r.ProductId)
@@ -62,7 +64,7 @@ router.get("/:domainId/account/reviews", validateJWT, async (req, res, next) => 
                 let configuration = null
                 try{
                     configuration = r.Model && r.Model.length > 0 ? JSON.parse(r.Model) : null
-                }finally{}
+                }catch{}
 
                 return {
                     product: product ? {
@@ -87,6 +89,8 @@ router.get("/:domainId/account/reviews", validateJWT, async (req, res, next) => 
                         body: r.Comments,
                         date: r.Date,
                         rating: r.Rating,
+                        state: r.State,
+                        points: reviewPoints.get(r.Id) || null,
                         likes: r.Likes,
                         dislikes: r.Dislikes,
                         videoUrl: r.VideoUrl,
@@ -250,4 +254,4 @@ router.post("/:domainId/account/reviews/add", validateJWT, reviewsUpload,    asy
         }
     })
 
-export default router
+export default router
