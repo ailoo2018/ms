@@ -148,17 +148,8 @@ router.post("/:domainId/account/reviews/add", validateJWT, reviewsUpload,    asy
                 });
             }
 
-            if (!title || title.trim() === '') {
-                return res.status(400).json({
-                    error: 'Review title is required'
-                });
-            }
-
-            if (!comment || comment.trim() === '') {
-                return res.status(400).json({
-                    error: 'Review comment is required'
-                });
-            }
+            // Title and comment are optional: a stars-only review is published but earns no points.
+            // Points are awarded after approval, see services/reviewPointsService.ts
 
             let product
 
@@ -221,11 +212,11 @@ router.post("/:domainId/account/reviews/add", validateJWT, reviewsUpload,    asy
 
             const [result] = await drizzleDb.insert(review).values({
                 rating: rating * 2,           // e.g., 5
-                title: title,             // e.g., "Excellent Helmet!"
+                title: title?.trim() || '',             // e.g., "Excellent Helmet!"
                 name: name,           // e.g., "Diego Rosas"
                 location: location,           // e.g., "Santiago"
                 videoUrl: videoUrl,
-                comments: comment,        // e.g., "Very comfortable at high speeds."
+                comments: comment?.trim() || '',        // e.g., "Very comfortable at high speeds."
                 date: new Date(),              // Current timestamp
                 productId: product.id,     // The product being reviewed
                 userId: userId,   // Optional: Link to a registered user

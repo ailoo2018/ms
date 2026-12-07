@@ -1,6 +1,7 @@
 import {Router} from "express";
 import {listReviews,  reviewsStats} from "../db/reviews.js";
 import container from "../container/index.js";
+import {findRewardedReviewIds} from "../services/reviewPointsService.js";
 
 
 const router = Router(); // Create a router instead of using 'app'
@@ -23,6 +24,8 @@ router.get("/:domainId/reviews/list", async (req, res, next) => {
      var pids = rows.map(r => r.ProductId);
     const productService = container.resolve('productsService');
     const products = await productService.findProducts(pids, domainId);
+
+    const rewardedIds = await findRewardedReviewIds(rows.map(r => r.Id));
 
     const map = new Map()
 
@@ -61,6 +64,8 @@ router.get("/:domainId/reviews/list", async (req, res, next) => {
             "name": r.PartyName
           },
           configuration,
+          // show: "Compra verificada - Recibio puntos por opinar"
+          receivedPoints: rewardedIds.has(r.Id),
           product: product ? {
             id: product.id,
             image: product.image,

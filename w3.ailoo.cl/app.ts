@@ -98,6 +98,8 @@ app.use(ytRoutes);
 import reviewsRoutes from "./routes/account/review/reviews.routes.js";
 app.use(reviewsRoutes);
 
+import {startReviewPointsJob} from "./services/reviewPointsService.js";
+
 
 app.get('/', (req, res) => {
 
@@ -130,6 +132,7 @@ app.listen(app.get("port"), () => {
   console.log(`Server is running on http://localhost:${app.get("port")}`);
   console.log(`Env: ${process.env.NODE_ENV}`);
   console.log(`Env: ${process.env.ELASTICSEARCH}`);
+  startReviewPointsJob();
 });
 
 export default app
