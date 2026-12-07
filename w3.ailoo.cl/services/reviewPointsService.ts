@@ -6,6 +6,8 @@ import logger from "@ailoo/shared-libs/logger";
  * Awards points (CustomerAccount, Type 0) for approved product reviews.
  *
  * The star rating is never read here: a 1-star and a 5-star review earn the same.
+ * A review is only paid after a moderator approves its points in the ERP (table reviewpointsdecision,
+ * see MotoMundi.Admin/Util/ReviewPoints.cs), so "muy bueno" can be published without being paid.
  *
  * Environment variables:
  *   REVIEW_POINTS_MODE         off (default) | dry-run (only logs) | on
@@ -16,6 +18,8 @@ import logger from "@ailoo/shared-libs/logger";
 
 export const POINTS_COMMENT = 2000;
 export const POINTS_COMMENT_AND_PHOTO = 5000;
+/** Told to the customer and the moderator. The moderator has the last word. */
+export const MIN_COMMENT_LENGTH = 100;
 export const MAX_AWARDS_PER_ORDER = 2;
 export const MAX_AWARDS_PER_YEAR = 6;
 
@@ -43,11 +47,11 @@ interface Purchase {
     returned: boolean;
 }
 
-export function pointsForReview(comments: string | null, model: string | null): number {
-    if (!comments?.trim())
+export function pointsForReview(comments: string | null, model: string | null, decision = "FULL"): number {
+    if (!comments?.trim() || decision === "NONE")
         return 0;
 
-    return hasPhoto(model) ? POINTS_COMMENT_AND_PHOTO : POINTS_COMMENT;
+    return decision === "FULL" && hasPhoto(model) ? POINTS_COMMENT_AND_PHOTO : POINTS_COMMENT;
 }
 
 function hasPhoto(model: string | null): boolean {
@@ -74,13 +78,15 @@ export async function awardReviewPoints(config: ReviewPointsConfig): Promise<Rec
         const [reviews] = await connection.query<RowDataPacket[]>(`
             SELECT r.Id, r.Comments, r.Model, r.Date, r.ProductId,
                    p.Name AS ProductName, p.ModelId,
-                   u.PersonId, u.Username, u.Email
+                   u.PersonId, u.Username, u.Email, d.Decision
             FROM review r
                      JOIN user u ON u.Id = r.UserId
                      JOIN product p ON p.Id = r.ProductId
                      LEFT JOIN reviewpoints rp ON rp.ReviewId = r.Id
+                     LEFT JOIN reviewpointsdecision d ON d.ReviewId = r.Id
             WHERE r.DomainId = ? AND r.State = ? AND r.IsDeleted = 0 AND r.Date >= ?
               AND rp.Id IS NULL
+              AND (d.Decision IN ('FULL', 'COMMENT') OR r.Comments IS NULL OR TRIM(r.Comments) = '')
             ORDER BY r.Id`, [config.domainId, REVIEW_APPROVED, config.startDate]);
 
         // A dry-run is a single transaction that is undone at the end, so the limits are counted too
@@ -130,7 +136,7 @@ async function processReview(connection: PoolConnection, review: RowDataPacket,
         return status;
     };
 
-    const points = pointsForReview(review.Comments, review.Model);
+    const points = pointsForReview(review.Comments, review.Model, review.Decision || "NONE");
     if (points === 0)
         return reject("STARS_ONLY");
 
@@ -246,6 +252,7 @@ export function getReviewPointsProgram() {
         enabled: process.env.REVIEW_POINTS_MODE === "on",
         commentPoints: POINTS_COMMENT,
         photoPoints: POINTS_COMMENT_AND_PHOTO,
+        minCommentLength: MIN_COMMENT_LENGTH,
         maxPerOrder: MAX_AWARDS_PER_ORDER,
         maxPerYear: MAX_AWARDS_PER_YEAR,
         returnDays: Number(process.env.REVIEW_POINTS_RETURN_DAYS || 30),
@@ -261,16 +268,24 @@ export async function findReviewPoints(reviewIds: number[]): Promise<Map<number,
 
     try {
         const [rows] = await pool.query<RowDataPacket[]>(`
-            SELECT r.Id, r.Comments, r.Model, rp.Status, rp.Points
+            SELECT r.Id, r.Comments, r.Model, rp.Status, rp.Points, d.Decision
             FROM review r
+                     LEFT JOIN reviewpointsdecision d ON d.ReviewId = r.Id
                      LEFT JOIN reviewpoints rp ON rp.ReviewId = r.Id
             WHERE r.Id IN (?) AND r.Date >= ? AND r.State <> 1`, [reviewIds, process.env.REVIEW_POINTS_START]);
 
         for (const r of rows) {
-            const expected = pointsForReview(r.Comments, r.Model);
+            if (r.Status) {
+                result.set(r.Id, {status: r.Status, points: r.Points});
+                continue;
+            }
+
+            const comment = (r.Comments || "").replace(/\s+/g, " ").trim();
+            const lowDetail = r.Decision === "NONE" || (!r.Decision && comment.length < MIN_COMMENT_LENGTH);
+            const status = !comment ? "STARS_ONLY" : lowDetail ? "LOW_DETAIL" : "PENDING";
             result.set(r.Id, {
-                status: r.Status || (expected > 0 ? "PENDING" : "STARS_ONLY"),
-                points: r.Status ? r.Points : expected,
+                status,
+                points: status === "PENDING" ? pointsForReview(comment, r.Model, r.Decision || "FULL") : 0,
             });
         }
     } catch (e) {
@@ -295,6 +310,14 @@ export async function findRewardedReviewIds(reviewIds: number[]): Promise<Set<nu
     }
 }
 
+/** Publishes the rules for the ERP, which offers the points decision only to domains listed here. */
+export async function saveReviewPointsProgram(domainId: number, startDate: string) {
+    await pool.query(`
+        REPLACE INTO reviewpointsprogram (DomainId, StartDate, CommentPoints, PhotoPoints, MinCommentLength)
+        VALUES (?, ?, ?, ?, ?)`,
+        [domainId, startDate, POINTS_COMMENT, POINTS_COMMENT_AND_PHOTO, MIN_COMMENT_LENGTH]);
+}
+
 export function startReviewPointsJob() {
     const mode = process.env.REVIEW_POINTS_MODE || "off";
     if (mode !== "on" && mode !== "dry-run")
@@ -311,6 +334,7 @@ export function startReviewPointsJob() {
 
     const run = async () => {
         try {
+            await saveReviewPointsProgram(domainId, startDate);
             const summary = await awardReviewPoints({domainId, startDate, returnDays, dryRun: mode === "dry-run"});
             logger.info(`Review points (${mode}): ${JSON.stringify(summary)}`);
         } catch (e) {

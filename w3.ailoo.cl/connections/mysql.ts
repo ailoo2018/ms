@@ -15,6 +15,10 @@ const pool = mysql.createPool({
   waitForConnections: true,
   connectTimeout: 60000,
   connectionLimit: 10,
+  // Closes connections idle for over a minute, before the network drops them (ECONNRESET).
+  // mysql2 only does this when maxIdle is lower than connectionLimit.
+  maxIdle: 9,
+  idleTimeout: 60000,
   queueLimit: 0,
 });
 
