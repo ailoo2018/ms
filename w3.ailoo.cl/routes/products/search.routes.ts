@@ -1,6 +1,6 @@
 import {Router} from "express";
 import container from "../../container/index.js";
-import {getQueryDescription, search} from "../../el/search.js";
+import {getQueryDescription, getTireFinder, search} from "../../el/search.js";
 import logger from "@ailoo/shared-libs/logger";
 
 const router = Router(); // Create a router instead of using 'app'
@@ -64,6 +64,7 @@ router.post("/:domainId/products/search", async (req, res, next) => {
       minDiscount: 0,
       orderBy: "name:asc",
       debug: rq.debug ? true : false,
+      tireSpec: null,
     }
 
 
@@ -96,6 +97,9 @@ router.post("/:domainId/products/search", async (req, res, next) => {
     if(rq.orderBy)
       criteria.orderBy = rq.orderBy
 
+    if (rq.tireSpec)
+      criteria.tireSpec = rq.tireSpec
+
 
 
 
@@ -103,6 +107,18 @@ router.post("/:domainId/products/search", async (req, res, next) => {
 
 
     res.json(sRs)
+  } catch (e) {
+    next(e)
+  }
+})
+
+// Dropdown values (width / aspect ratio / rim size) for the tire finder of a category list.
+router.get("/:domainId/products/search/tire-finder", async (req, res, next) => {
+  try {
+    const domainId = parseInt(req.params.domainId);
+    const categoryId = parseInt(req.query.categoryId as string);
+
+    res.json(await getTireFinder(categoryId, domainId))
   } catch (e) {
     next(e)
   }

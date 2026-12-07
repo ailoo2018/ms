@@ -178,7 +178,44 @@ function normalizeToken2(keyStr) {
 }
 
 
-function buildQueryByCriteria(criteria, domainId) {
+export const TIRE_CATEGORY_ID = 10;
+
+/**
+ * Parses a tire spec filter in the legacy format "w{width}a{aspectRatio}r{rimSize}".
+ * Any part may be empty (e.g. "w120ar", "w120a70r") and the rim may be "*".
+ * Returns null when the value is not a valid spec or has no part set.
+ */
+export function parseTireSpec(value) {
+    if (value == null) return null;
+    if (typeof value === "object") {
+        value = `w${value.width ?? ""}a${value.aspectRatio ?? ""}r${value.rimSize ?? ""}`;
+    }
+    const m = String(value).trim().toLowerCase().match(/^w(\d*)a(\d*)r(\d*|\*)$/);
+    if (!m) return null;
+    const spec = {
+        width: m[1] ? parseInt(m[1]) : null,
+        aspectRatio: m[2] ? parseInt(m[2]) : null,
+        rimSize: m[3] && m[3] !== "*" ? parseInt(m[3]) : null,
+    };
+    if (spec.width == null && spec.aspectRatio == null && spec.rimSize == null) return null;
+    return spec;
+}
+
+function buildTireSpecQuery(spec) {
+    // tireSpecs is an object array (not nested), so width/aspectRatio/rimSize are
+    // flattened per product; match the combined tireSpec keyword instead, as the
+    // legacy "tireSpec:w{w}a{a}r{r}" query did.
+    const part = v => (v == null ? "[0-9]+" : String(v));
+    return {
+        regexp: {
+            "tireSpecs.tireSpec.keyword": {
+                value: `w${part(spec.width)}a${part(spec.aspectRatio)}r${part(spec.rimSize)}`,
+            },
+        },
+    };
+}
+
+export function buildQueryByCriteria(criteria, domainId) {
     let query: any;
     query = {
         bool: {
@@ -302,6 +339,12 @@ function buildQueryByCriteria(criteria, domainId) {
             }
         })
     }
+    if (criteria.tireSpec) {
+        const spec = parseTireSpec(criteria.tireSpec);
+        if (spec)
+            query.bool.must.push(buildTireSpecQuery(spec));
+    }
+
     if (criteria.minDiscount && criteria.minDiscount > 0) {
         query.bool.must.push({
             range: {
@@ -739,4 +782,44 @@ function getData(id, type, filters) {
         return null
 
     return filter.buckets.find(b => b.id === id)
+}
+
+
+/**
+ * Values for the tire finder dropdowns of a category list.
+ * Returns enabled=false unless the category is Neumáticos (10) or one of its descendants.
+ */
+export async function getTireFinder(categoryId, domainId) {
+    const disabled = {enabled: false, specs: []};
+    if (!categoryId || isNaN(categoryId)) return disabled;
+
+    const category = await categoryTreeService.findCategory(categoryId, domainId);
+    if (!category || !categoryTreeService.isOrHasParent(categoryId, TIRE_CATEGORY_ID))
+        return disabled;
+
+    const query = buildQueryByCriteria({categories: [categoryId]}, domainId);
+    const response = await getElClient().search({
+        index: getIndexName(domainId),
+        size: 0,
+        query,
+        aggs: {
+            specs: {terms: {field: "tireSpecs.tireSpec.keyword", size: 2000}},
+        },
+    });
+
+    const specs = [];
+    for (const b of response.aggregations?.specs?.buckets ?? []) {
+        const m = String(b.key).match(/^w(\d+)a(\d+)r(\d+)$/);
+        if (!m) continue;
+        specs.push({
+            tireSpec: b.key,
+            width: parseInt(m[1]),
+            aspectRatio: parseInt(m[2]),
+            rimSize: parseInt(m[3]),
+            total: b.doc_count,
+        });
+    }
+    specs.sort((a, b) => a.width - b.width || a.aspectRatio - b.aspectRatio || a.rimSize - b.rimSize);
+
+    return {enabled: true, categoryId, specs};
 }
