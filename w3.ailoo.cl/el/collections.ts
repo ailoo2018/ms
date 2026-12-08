@@ -17,6 +17,45 @@ const EntityType = Object.freeze({
   AvailableForInternet: 12
 });
 
+// Entity rules can be exclusions ("no en categoría X"): products matching any of them are left out.
+const ExcludableFields = {
+  [EntityType.Brand]: "brand.id",
+  [EntityType.Category]: "categories.id",
+  [EntityType.Model]: "model.id",
+  [EntityType.Product]: "id",
+  [EntityType.Tag]: "tags.id",
+}
+
+function includedRules(c: any, type: number) {
+  return (c.rules || []).filter(r => r.type === type && !r.exclude)
+}
+
+// must_not clauses for the exclusion rules of the collection (categories.id holds every ancestor,
+// so excluding a parent category also excludes its subcategories)
+export function buildExclusions(c: any) {
+  const mustNot = []
+  Object.keys(ExcludableFields).forEach(t => {
+    const ids = (c.rules || [])
+      .filter(r => r.type === parseInt(t) && r.exclude && r.id > 0)
+      .map(r => r.id)
+    if (ids.length > 0)
+      mustNot.push({terms: {[ExcludableFields[t]]: [...new Set(ids)]}})
+  })
+  return mustNot
+}
+
+// minPrice range for the MinPrice / MaxPrice rules (inclusive), null when the collection has none
+export function buildPriceRange(c: any) {
+  const from = (c.rules || []).find(r => r.type === EntityType.MinPrice)
+  const to = (c.rules || []).find(r => r.type === EntityType.MaxPrice)
+  const range: any = {}
+  if (from && from.numericValue > 0)
+    range.gte = from.numericValue
+  if (to && to.numericValue > 0)
+    range.lte = to.numericValue
+  return Object.keys(range).length > 0 ? {range: {minPrice: range}} : null
+}
+
 async function fetchCollection(collectionId, domainId) {
 
   const response = await getElClient().get({
@@ -92,10 +131,13 @@ export async function buildQueryByCollectionId(criteria : any,  domainId: number
 
   /*{    range: {      quantityInStock: {gt: 0}    }  }*/
 
-  if (c.brands && c.brands.length > 0) {
+  // c.brands is the stored copy of the brand inclusions (+ brands from the request)
+  const excludedBrands = (c.rules || []).filter(r => r.type === EntityType.Brand && r.exclude).map(r => r.id)
+  const brandIds = (c.brands || []).map(b => b.id).filter(id => !excludedBrands.includes(id))
+  if (brandIds.length > 0) {
     must.push({
       terms: {
-        "brand.id": c.brands.map(b => b.id),
+        "brand.id": brandIds,
       }
     })
   }
@@ -117,29 +159,42 @@ export async function buildQueryByCollectionId(criteria : any,  domainId: number
 
   if (c.rules) {
 
-    if (c.rules.some(r => r.type === EntityType.Category)) {
+    const catRules = includedRules(c, EntityType.Category)
+    if (catRules.length > 0) {
       must.push({
         terms: {
-          "categories.id": c.rules.filter(r => r.type === EntityType.Category).map(r => r.id),
+          "categories.id": catRules.map(r => r.id),
         }
       })
     }
 
-    if (c.rules.some(r => r.type === EntityType.Product)) {
+    const prodRules = includedRules(c, EntityType.Product)
+    if (prodRules.length > 0) {
       must.push({
         terms: {
-          "id": c.rules.filter(r => r.type === EntityType.Product).map(r => r.id),
+          "id": prodRules.map(r => r.id),
         }
       })
     }
+
+    const modelRules = includedRules(c, EntityType.Model)
+    if (modelRules.length > 0) {
+      must.push({
+        terms: {
+          "model.id": modelRules.map(r => r.id),
+        }
+      })
+    }
+
+    const priceRange = buildPriceRange(c)
+    if (priceRange)
+      must.push(priceRange)
 
     let tagIds = []
     if(criteria.tags.length > 0)
       tagIds = [...criteria.tags]
 
-    if (c.rules.some(r => r.type === EntityType.Tag)) {
-      c.rules.filter(r => r.type === EntityType.Tag).forEach(r2 => { tagIds.push(r2.id) })
-    }
+    includedRules(c, EntityType.Tag).forEach(r2 => { tagIds.push(r2.id) })
 
     if(tagIds.length > 0) {
       must.push({
@@ -204,7 +259,8 @@ export async function buildQueryByCollectionId(criteria : any,  domainId: number
 
 
   if (must.length > 0) {
-    query.bool.should.push({bool: {must: must}});
+    const mustNot = buildExclusions(c)
+    query.bool.should.push(mustNot.length > 0 ? {bool: {must: must, must_not: mustNot}} : {bool: {must: must}});
 
   }
 
