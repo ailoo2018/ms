@@ -12,7 +12,8 @@ import {
     parseJsonList,
     ReviewAnswerError,
     saveReviewAnswers,
-    validateAnswers
+    validateAnswers,
+    findAnswersByReviews,
 } from "../../../db/reviewTemplates.js";
 
 const router = Router(); // Create a router instead of using 'app'
@@ -55,6 +56,11 @@ router.get("/:domainId/account/reviews", validateJWT, async (req, res, next) => 
 
         const reviewsRows: any = await partyReviewed(userDb.id, domainId)
         const reviewPoints = await findReviewPoints(reviewsRows.map(r => r.Id))
+        // answers to the review questions (review templates); empty when the tables are not there yet
+        const reviewAnswers = await findAnswersByReviews(reviewsRows.map(r => r.Id), domainId).catch(e => {
+            console.error("findAnswersByReviews", e)
+            return new Map()
+        })
 
 
         const pendingProducts = rows.map(r => r.ProductId)
@@ -104,6 +110,7 @@ router.get("/:domainId/account/reviews", validateJWT, async (req, res, next) => 
                         pros: null,
                         cons: null,
                         configuration: configuration ,
+                        answers: reviewAnswers.get(r.Id) || [],
                     }
                 }
             }),

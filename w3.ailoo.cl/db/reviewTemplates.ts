@@ -317,3 +317,149 @@ export const saveReviewAnswers = async (reviewId: number, templateId: number,
     connection.release()
   }
 }
+
+// ------------------------------------------------------------------ averages shown on the product page
+
+export type DimensionAverage = {
+  id: number, name: string, type: number, typeName: string,
+  minLabel: string | null, maxLabel: string | null, minValue: number, maxValue: number,
+  /** Rating / Range / Number: average of RatingValue, rounded to 2 decimals */
+  average: number | null,
+  /** reviews that answered this question */
+  count: number,
+  /** Select: share of each option, most chosen first */
+  options: { id: number, label: string, count: number, percent: number }[]
+}
+
+/**
+ * Average answers of approved reviews of the product (or of any product of its model, like the star stats).
+ * Text questions are left out. Questions follow the order of the product's current template; questions
+ * answered under an older template come after them, by name.
+ */
+export const findDimensionAverages = async (productId: number, modelId: number, domainId: number)
+  : Promise<{ productId: number, totalReviews: number, dimensions: DimensionAverage[] }> => {
+  const reviewFilter = `r.DomainId = ? and r.State = 2
+      and r.ProductId in (select Id from Product where Id = ? or (? > 0 and ModelId = ?))`
+  const reviewParams = [domainId, productId, modelId, modelId]
+
+  const numeric = await query(
+    `select a.DimensionId, avg(a.RatingValue) as Average, count(distinct a.ReviewId) as Cnt
+       from ReviewAnswer a join Review r on r.Id = a.ReviewId
+      where ${reviewFilter} and a.RatingValue is not null
+      group by a.DimensionId`, reviewParams)
+
+  const optionCounts = await query(
+    `select a.DimensionId, a.OptionId, count(distinct a.ReviewId) as Cnt
+       from ReviewAnswer a join Review r on r.Id = a.ReviewId
+      where ${reviewFilter} and a.OptionId is not null
+      group by a.DimensionId, a.OptionId`, reviewParams)
+
+  const totals = await query(
+    `select count(distinct a.ReviewId) as Cnt
+       from ReviewAnswer a join Review r on r.Id = a.ReviewId
+      where ${reviewFilter}`, reviewParams)
+
+  const ids = [...new Set([...numeric.map(r => r.DimensionId), ...optionCounts.map(r => r.DimensionId)])]
+  const empty = {productId, totalReviews: 0, dimensions: []}
+  if (ids.length === 0) return empty
+
+  const dims = await query(
+    `select Id, Name, Type, MinLabel, MaxLabel, MinValue, \`MaxValue\`
+       from ReviewDimension where Id in (?) and DomainId = ? and Active = 1 and Type <> 3`, [ids, domainId])
+  if (dims.length === 0) return empty
+
+  const options = await query(
+    `select Id, DimensionId, Label from ReviewDimensionOption where DimensionId in (?) order by OrderWeight, Id`,
+    [dims.map(d => d.Id)])
+
+  // order of the product's current template first
+  const order = new Map<number, number>()
+  const templateId = await resolveTemplateId(productId, domainId)
+  if (templateId) {
+    const rows = await query('select DimensionId from ReviewTemplateDimension where TemplateId = ? order by OrderWeight, Id',
+      [templateId])
+    rows.forEach((r, i) => order.set(r.DimensionId, i))
+  }
+
+  const result: DimensionAverage[] = []
+  for (const d of dims) {
+    const n = numeric.find(r => r.DimensionId === d.Id)
+    const counted = optionCounts.filter(r => r.DimensionId === d.Id)
+    const answered = d.Type === 2 ? counted.reduce((sum, r) => sum + Number(r.Cnt), 0) : Number(n?.Cnt || 0)
+    if (answered === 0) continue
+
+    result.push({
+      id: d.Id,
+      name: d.Name,
+      type: d.Type,
+      typeName: DIMENSION_TYPES[d.Type] || 'Rating',
+      minLabel: d.MinLabel,
+      maxLabel: d.MaxLabel,
+      minValue: d.MinValue,
+      maxValue: d.MaxValue,
+      average: d.Type === 2 || n?.Average == null ? null : Math.round(Number(n.Average) * 100) / 100,
+      count: answered,
+      options: d.Type !== 2 ? [] : options
+        .filter(o => o.DimensionId === d.Id)
+        .map(o => {
+          const c = Number(counted.find(r => r.OptionId === o.Id)?.Cnt || 0)
+          return {id: o.Id, label: o.Label, count: c, percent: Math.round(c * 100 / answered)}
+        })
+        .sort((a, b) => b.count - a.count),
+    })
+  }
+
+  result.sort((a, b) => {
+    const oa = order.has(a.id) ? order.get(a.id)! : 1e6
+    const ob = order.has(b.id) ? order.get(b.id)! : 1e6
+    return oa !== ob ? oa - ob : a.name.localeCompare(b.name)
+  })
+
+  return {productId, totalReviews: Number(totals[0]?.Cnt || 0), dimensions: result}
+}
+
+// ------------------------------------------------------------------ answers shown in the customer's account
+
+export type ReviewAnswerView = {
+  dimensionId: number, name: string, type: number, typeName: string,
+  minLabel: string | null, maxLabel: string | null, minValue: number, maxValue: number,
+  optionLabel: string | null, ratingValue: number | null, textValue: string | null
+}
+
+/** Answers of several reviews, keyed by review id, in the order of the template each review was written with. */
+export const findAnswersByReviews = async (reviewIds: number[], domainId: number)
+  : Promise<Map<number, ReviewAnswerView[]>> => {
+  const result = new Map<number, ReviewAnswerView[]>()
+  const ids = [...new Set(reviewIds.filter(id => id > 0))]
+  if (ids.length === 0) return result
+
+  const rows = await query(
+    `select a.ReviewId, a.DimensionId, d.Name, d.Type, d.MinLabel, d.MaxLabel, d.MinValue, d.\`MaxValue\`,
+            o.Label as OptionLabel, a.RatingValue, a.TextValue, coalesce(td.OrderWeight, 9999) as Ord
+       from ReviewAnswer a
+       join Review r on r.Id = a.ReviewId
+       join ReviewDimension d on d.Id = a.DimensionId
+       left join ReviewDimensionOption o on o.Id = a.OptionId
+       left join ReviewTemplateDimension td on td.TemplateId = r.TemplateId and td.DimensionId = a.DimensionId
+      where a.ReviewId in (?) and d.DomainId = ?
+      order by a.ReviewId, Ord, d.Name`, [ids, domainId])
+
+  for (const r of rows) {
+    if (!result.has(r.ReviewId)) result.set(r.ReviewId, [])
+    result.get(r.ReviewId)!.push({
+      dimensionId: r.DimensionId,
+      name: r.Name,
+      type: r.Type,
+      typeName: DIMENSION_TYPES[r.Type] || 'Rating',
+      minLabel: r.MinLabel,
+      maxLabel: r.MaxLabel,
+      minValue: r.MinValue,
+      maxValue: r.MaxValue,
+      optionLabel: r.OptionLabel,
+      ratingValue: r.RatingValue,
+      textValue: r.TextValue,
+    })
+  }
+
+  return result
+}

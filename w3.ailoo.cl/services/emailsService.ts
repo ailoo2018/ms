@@ -11,6 +11,7 @@ import sgMail from "@sendgrid/mail";
 import {and, eq, sql} from "drizzle-orm";
 import ejs from "ejs";
 import {doHash} from "../utils/utils.js";
+import {toLocalDbString} from "../db/localDatetime.js";
 
 
 sgMail.setApiKey(process.env.SENDGRID_API_KEY);
@@ -140,12 +141,11 @@ export async function orderConfirmationHtml(orderId, domainId) {
       const months = ['ene', 'feb', 'mar', 'abr', 'may', 'jun',
         'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
-      const d = new Date(date);
-      const day = String(d.getDate()).padStart(2, '0');
-      const month = months[d.getMonth()];
-      const year = d.getFullYear();
-      const hours = String(d.getHours()).padStart(2, '0');
-      const minutes = String(d.getMinutes()).padStart(2, '0');
+      // Chile wall clock, not the container's time zone (UTC in Docker).
+      const [ymd, hms] = toLocalDbString(new Date(date)).split(' ');
+      const [year, mm, day] = ymd.split('-');
+      const month = months[Number(mm) - 1];
+      const [hours, minutes] = hms.split(':');
 
       return `${day} ${month}. ${year} ${hours}:${minutes}`;
     },

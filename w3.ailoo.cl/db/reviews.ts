@@ -139,6 +139,10 @@ order by r.Id desc;
 
 
 
+/** Reviews with customer photos / with a video (r.Model holds the review's json config with "images"). */
+const HAS_PHOTOS_SQL = `(r.Model like '%"images"%' and r.Model not like '%"images":[]%' and r.Model not like '%"images": []%' and r.Model not like '%"images":null%')`
+const HAS_VIDEO_SQL = `(coalesce(r.VideoUrl, '') <> '')`
+
 export const listReviews = async function (rq, domainId)  : Promise<any> {
   const connection = await pool.getConnection();
 
@@ -164,6 +168,11 @@ export const listReviews = async function (rq, domainId)  : Promise<any> {
       ratingSql = ` AND r.Rating in ${ratingMap[rq.rating]} `;
     }
 
+    // "Con fotos" / "Con vídeos" filters (fixed SQL, no user input)
+    let mediaSql = "";
+    if (rq.media === "photos") mediaSql = ` AND ${HAS_PHOTOS_SQL} `;
+    else if (rq.media === "videos") mediaSql = ` AND ${HAS_VIDEO_SQL} `;
+
     // 2. DEFEND AGAINST SQL INJECTION (Whitelist)
     const allowedSortColumns = ['date', 'rating', 'likes'];
     const sortColumn = allowedSortColumns.includes(rq.orderBy) ? rq.orderBy : 'Date';
@@ -171,7 +180,7 @@ export const listReviews = async function (rq, domainId)  : Promise<any> {
 
     const sql = `
       SELECT SQL_CALC_FOUND_ROWS r.Id, r.ProductId, r.ProductItemId, r.Comments as Comment, r.Rating, r.Date, r.Likes, r.Dislikes,
-             m.id as ModelId, m.name as ModelName, u.Id as UserId, u.Username, r.Model as Config,
+             m.id as ModelId, m.name as ModelName, u.Id as UserId, u.Username, r.Model as Config, r.VideoUrl,
              pty.Id as PartyId, pty.Name as PartyName
       FROM Review as r
       JOIN User u ON r.UserId = u.Id
@@ -185,6 +194,7 @@ export const listReviews = async function (rq, domainId)  : Promise<any> {
             select Id from Product where Id = ? or ModelId = ?
             )
         ${ratingSql}
+        ${mediaSql}
       ORDER BY ${sortColumn} ${sortDir}
       LIMIT ${offset}, ${limit}`;
 
@@ -239,4 +249,16 @@ group by  RatingGroup;`;
   } finally {
     await connection.release();
   }
+};
+
+/** How many approved reviews of the product (or its model) have customer photos / a video. */
+export const reviewsMediaCounts = async function (productId, modelId, domainId) {
+  const [rows]: any = await pool.query(`
+    select coalesce(sum(${HAS_PHOTOS_SQL}), 0) as WithPhotos, coalesce(sum(${HAS_VIDEO_SQL}), 0) as WithVideos
+      from Review r
+     where r.DomainId = ? and r.State = 2
+       and r.ProductId in (select Id from Product where Id = ? or (? > 0 and ModelId = ?))`,
+    [domainId, productId, modelId, modelId]);
+
+  return {withPhotos: Number(rows[0]?.WithPhotos || 0), withVideos: Number(rows[0]?.WithVideos || 0)};
 };

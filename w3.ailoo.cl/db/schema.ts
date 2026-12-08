@@ -15,6 +15,7 @@ import {
     varchar
 } from "drizzle-orm/mysql-core";
 import { InferSelectModel, InferInsertModel } from 'drizzle-orm';
+import {localDatetime} from "./localDatetime.js";
 
 // Defining the schema namespace
 const motomundiSchema = mysqlSchema("motomundi");
@@ -270,7 +271,7 @@ const coupon = motomundiSchema.table("coupon", {
 
 const saleOrder = motomundiSchema.table("saleorder", {
     id: int("Id").autoincrement().primaryKey(),
-    orderDate: datetime("OrderDate"),
+    orderDate: localDatetime("OrderDate"), // Chile local time, like the .NET admin
     exchangeRate: double("ExchangeRate"),
     shippedToId: int("ShippedToId"),
     state: int("State").notNull().default(0),
@@ -287,7 +288,7 @@ const saleOrder = motomundiSchema.table("saleorder", {
     destinationFacilityId: int("DestinationFacilityId"),
     saleTypeId: int("SaleTypeId"),
     invoicedTo: int("InvoicedTo"),
-    expectedDeliveryDate: datetime("ExpectedDeliveryDate"),
+    expectedDeliveryDate: localDatetime("ExpectedDeliveryDate"), // Chile local time
     paymentData: text("PaymentData"),
     currency: varchar("Currency", {length: 3}),
     leadId: int("LeadId"),
@@ -926,7 +927,7 @@ const orderJournal = motomundiSchema.table("orderjournal", {
     userId: int("UserId"),
     state: int("State"),
     orderId: int("OrderId"),
-    creationDate: datetime("CreationDate"),
+    creationDate: localDatetime("CreationDate"), // Chile local time
     imageId: varchar("ImageId", {length: 50}),
 }, (table) => ({
     userIdx: index("FK_ORDJRN_USER_idx").on(table.userId),
