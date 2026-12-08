@@ -345,6 +345,13 @@ export function buildQueryByCriteria(criteria, domainId) {
             query.bool.must.push(buildTireSpecQuery(spec));
     }
 
+    if (criteria.minPrice > 0 || criteria.maxPrice > 0) {
+        const range: any = {}
+        if (criteria.minPrice > 0) range.gte = criteria.minPrice
+        if (criteria.maxPrice > 0) range.lte = criteria.maxPrice
+        query.bool.must.push({range: {minPrice: range}})
+    }
+
     if (criteria.minDiscount && criteria.minDiscount > 0) {
         query.bool.must.push({
             range: {
@@ -772,8 +779,20 @@ export async function getQueryDescription(criteria, filters, domainId) {
         return "Equipamiento, ropa y accesorios para motociclistas de " + brand.name
     if (criteria.sword)
         description = `Por '${criteria.sword}' hemos encontrado`;
+    else if (criteria.minPrice > 0 || criteria.maxPrice > 0)
+        description = getPriceRangeDescription(criteria.minPrice, criteria.maxPrice);
 
     return description.trim()
+}
+
+const formatClp = (n: number) => "$" + String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".")
+
+function getPriceRangeDescription(minPrice, maxPrice) {
+    if (minPrice > 0 && maxPrice > 0)
+        return `Regalos de ${formatClp(minPrice)} a ${formatClp(maxPrice)}`
+    if (maxPrice > 0)
+        return `Regalos de ${formatClp(maxPrice)} o menos`
+    return `Regalos sobre ${formatClp(minPrice)}`
 }
 
 function getData(id, type, filters) {

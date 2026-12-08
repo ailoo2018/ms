@@ -65,6 +65,8 @@ router.post("/:domainId/products/search", async (req, res, next) => {
       orderBy: "name:asc",
       debug: rq.debug ? true : false,
       tireSpec: null,
+      minPrice: null,
+      maxPrice: null,
     }
 
 
@@ -99,6 +101,14 @@ router.post("/:domainId/products/search", async (req, res, next) => {
 
     if (rq.tireSpec)
       criteria.tireSpec = rq.tireSpec
+
+    // price range in CLP (inclusive), e.g. gift budgets on the home page
+    const minPrice = parseInt(rq.minPrice)
+    const maxPrice = parseInt(rq.maxPrice)
+    if (minPrice > 0)
+      criteria.minPrice = minPrice
+    if (maxPrice > 0)
+      criteria.maxPrice = maxPrice
 
 
 
