@@ -1,6 +1,7 @@
 import {Router} from "express";
 import container from "../container/index.js";
 import * as linkHelper from "@ailoo/shared-libs/helpers/LinkHelper";
+import {getCategoryTabs} from "../el/category-tabs.js";
 
 const categoryService = container.resolve('productCategoryService');
 
@@ -23,6 +24,18 @@ router.get("/:domainId/categories/leafs", async (req, res, next) => {
       categories: leafs
     })
   }catch(e){
+    next(e)
+  }
+});
+
+// Tabs shown above a product list: sibling categories of categoryId (see el/category-tabs.ts)
+router.get("/:domainId/categories/tabs", async (req, res, next) => {
+  try {
+    const domainId = parseInt(req.params.domainId);
+    const categoryId = parseInt(req.query.categoryId as string);
+
+    res.json(await getCategoryTabs(categoryService, categoryId, domainId))
+  } catch (e) {
     next(e)
   }
 });

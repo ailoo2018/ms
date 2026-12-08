@@ -1,6 +1,6 @@
 import {Router} from "express";
 import container from "../../container/index.js";
-import {getQueryDescription, getTireFinder, search} from "../../el/search.js";
+import {getQueryDescription, getTireFinder, MOTOMUNDI_ORDER, search} from "../../el/search.js";
 import logger from "@ailoo/shared-libs/logger";
 
 const router = Router(); // Create a router instead of using 'app'
@@ -62,7 +62,8 @@ router.post("/:domainId/products/search", async (req, res, next) => {
       bike: null,
       models: [],
       minDiscount: 0,
-      orderBy: "name:asc",
+      // default "Orden Motomundi"; collections keep their previous default (brand, name)
+      orderBy: rq.collectionId ? "name:asc" : MOTOMUNDI_ORDER,
       debug: rq.debug ? true : false,
       tireSpec: null,
       minPrice: null,

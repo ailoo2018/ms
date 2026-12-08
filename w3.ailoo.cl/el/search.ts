@@ -573,6 +573,65 @@ function processTags(tagCountAgg) {
 }
 
 
+/**
+ * "Orden Motomundi": default ranking of the product lists, our own "relevance".
+ * Each product gets a score from what it sells, how new it is, its manual weight, whether it is
+ * on sale and its stock. Tune the weights here; a weight of 0 turns a signal off.
+ */
+export const MOTOMUNDI_ORDER = "motomundi";
+
+export const MOTOMUNDI_SCORE = {
+    sales: 3,        // log10(1 + unitsSold): 10 sold ≈ 1, 100 ≈ 2, 1000 ≈ 3
+    manual: 2,       // log10(1 + orderWeight), only orderWeight > 0
+    novelty: 2,      // 1 when created in the last 15 days, 0.5 at ~2 months, fades after
+    isNew: 1.5,      // flagged as new (isNew)
+    discount: 1,     // on sale (hasDiscount)
+    stock: 0.5,      // log10(1 + universalQuantity): favors sizes/colors in stock
+};
+
+export function withMotomundiScore(query, keepTextRelevance = false) {
+    const w = MOTOMUNDI_SCORE;
+    const functions: any[] = [
+        // base, so a product without any signal still scores (and a search keeps its text score)
+        {filter: {match_all: {}}, weight: 1},
+    ];
+    if (w.sales > 0)
+        // only positive values: unitsSold can be negative (returns) and log1p(-1) = -Infinity breaks the query
+        functions.push({
+            filter: {range: {unitsSold: {gt: 0}}},
+            field_value_factor: {field: "unitsSold", modifier: "log1p", missing: 0},
+            weight: w.sales,
+        });
+    if (w.manual > 0)
+        functions.push({
+            filter: {range: {orderWeight: {gt: 0}}},
+            field_value_factor: {field: "orderWeight", modifier: "log1p", missing: 0},
+            weight: w.manual,
+        });
+    if (w.novelty > 0)
+        functions.push({gauss: {createDate: {origin: "now", offset: "15d", scale: "45d", decay: 0.5}}, weight: w.novelty});
+    if (w.isNew > 0)
+        functions.push({filter: {term: {isNew: true}}, weight: w.isNew});
+    if (w.discount > 0)
+        functions.push({filter: {term: {hasDiscount: true}}, weight: w.discount});
+    if (w.stock > 0)
+        functions.push({
+            filter: {range: {universalQuantity: {gt: 0}}},
+            field_value_factor: {field: "universalQuantity", modifier: "log1p", missing: 0},
+            weight: w.stock,
+        });
+
+    return {
+        function_score: {
+            query,
+            functions,
+            score_mode: "sum",
+            // a text search keeps its relevance (multiplied); a category list ranks by the score only
+            boost_mode: keepTextRelevance ? "multiply" : "replace",
+        },
+    };
+}
+
 export async function search(criteria, domainId) {
 
     let query
@@ -583,7 +642,11 @@ export async function search(criteria, domainId) {
     let sort : any = [];
 
     if (criteria.orderBy) {
-        if (criteria.orderBy === "bestseller") {
+        if (criteria.orderBy === MOTOMUNDI_ORDER) {
+            // ranking score (see withMotomundiScore), ties by best sellers then name
+            sort.push({"_score": "desc"}, {"unitsSold": "desc"}, {"name.keyword": "asc"})
+        }
+        else if (criteria.orderBy === "bestseller") {
             sort.push({"unitsSold": "desc"})
         }
         else if (criteria.orderBy.includes("newest")) {
@@ -620,6 +683,9 @@ export async function search(criteria, domainId) {
         limit = criteria.limit ? parseInt(criteria.limit) : 60;
     }
 
+
+    if (criteria.orderBy === MOTOMUNDI_ORDER)
+        query = withMotomundiScore(query, !!criteria.sword)
 
     let offset = criteria.offset ? parseInt(criteria.offset) : 0;
 
