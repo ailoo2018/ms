@@ -7,6 +7,13 @@ import {Router} from "express";
 import {and, asc, desc, eq, ne} from "drizzle-orm";
 import schema from "../../../db/schema.js";
 import {findReviewPoints} from "../../../services/reviewPointsService.js";
+import {
+    findReviewForm,
+    parseJsonList,
+    ReviewAnswerError,
+    saveReviewAnswers,
+    validateAnswers
+} from "../../../db/reviewTemplates.js";
 
 const router = Router(); // Create a router instead of using 'app'
 
@@ -133,10 +140,36 @@ router.get("/:domainId/account/reviews", validateJWT, async (req, res, next) => 
     }
 })
 
+// Product-specific questions of the review form (review templates) plus the reviewer's saved profile values.
+// templateId 0 = no template applies: show only the classic fields.
+router.get("/:domainId/account/reviews/form", validateJWT, async (req, res, next) => {
+    try {
+        const domainId = parseInt(req.params.domainId);
+        const productItemId = parseInt(req.query.productItemId as string) || 0;
+        let productId = parseInt(req.query.productId as string) || 0;
+
+        if (!productId && productItemId) {
+            const product = await productService.findProductByProductItem(productItemId, domainId)
+            productId = product ? product.id : 0
+        }
+
+        if (!productId)
+            return res.status(400).json({error: 'productId is required'});
+
+        const userDb = await drizzleDb.query.user.findFirst({
+            where: (user, {eq}) => eq(user.id, req.user.id),
+        })
+
+        res.json(await findReviewForm(productId, domainId, userDb?.personId || 0))
+    } catch (e) {
+        next(e)
+    }
+})
+
 router.post("/:domainId/account/reviews/add", validateJWT, reviewsUpload,    async (req, res, next) => {
         try {
             const {domainId} = req.params;
-            const {productItemId, productId, rating, title, comment, videoUrl, invoiceId} = req.body;
+            const {productItemId, productId, rating, title, comment, videoUrl, invoiceId, answers, profile} = req.body;
             const userId = req.user.id
 
             // Validation
@@ -161,6 +194,20 @@ router.post("/:domainId/account/reviews/add", validateJWT, reviewsUpload,    asy
                 product = await productService.findProductByProductItem(parseInt(productItemId), domainId)
             else
                 product = await productService.findProduct(parseInt(productId), domainId)
+
+            // Template questions: validated before anything is stored or uploaded.
+            // Clients that do not send "answers" (older app versions) keep working as before.
+            const form = await findReviewForm(product.id, parseInt(domainId), 0)
+            let templateAnswers = null
+            if (form.templateId > 0 && answers !== undefined) {
+                try {
+                    templateAnswers = validateAnswers(form, parseJsonList(answers), parseJsonList(profile))
+                } catch (e) {
+                    if (e instanceof ReviewAnswerError)
+                        return res.status(400).json({error: e.message});
+                    throw e
+                }
+            }
 
             // Process uploaded images from memory buffer
             const uploadedImages = req.files && req.files.images ? req.files.images.map(file => ({
@@ -236,6 +283,17 @@ router.post("/:domainId/account/reviews/add", validateJWT, reviewsUpload,    asy
             console.log("Review created with ID:", result.insertId);
             const reviewId = result.insertId;
 
+            if (templateAnswers) {
+                try {
+                    await saveReviewAnswers(reviewId, form.templateId, templateAnswers.answers,
+                        templateAnswers.profile, userDb.personId || 0)
+                } catch (e) {
+                    // keep the review and its answers together: undo the review so the customer can retry
+                    await deleteReview(reviewId, userId, domainId)
+                    throw e
+                }
+            }
+
 
             res.json({
                 reviewId: reviewId,
@@ -254,4 +312,4 @@ router.post("/:domainId/account/reviews/add", validateJWT, reviewsUpload,    asy
         }
     })
 
-export default router
+export default router
