@@ -142,19 +142,23 @@ export async function buildQueryByCollectionId(criteria : any,  domainId: number
     })
   }
 
-  let catIds = [...criteria.categories]
-
-  if (c.categories && c.categories.length > 0) {
-    c.categories.forEach(c => { catIds.push(c.id) })
-  }
-
+  // categories of the collection itself
+  const catIds = (c.categories || []).map(cat => cat.id)
   if(catIds.length > 0) {
     must.push({
       terms: {
         "categories.id": catIds,
       }
     })
+  }
 
+  // category filter of the list (facet or category tab): narrows the collection
+  if (criteria.categories && criteria.categories.length > 0) {
+    must.push({
+      terms: {
+        "categories.id": criteria.categories,
+      }
+    })
   }
 
   if (c.rules) {

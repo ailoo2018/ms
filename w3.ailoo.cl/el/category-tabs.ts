@@ -1,5 +1,6 @@
 import {getElClient, getIndexName} from "../connections/el.js";
 import {buildQueryByCriteria} from "./search.js";
+import {buildQueryByCollectionId} from "./collections.js";
 import * as linkHelper from "@ailoo/shared-libs/helpers/LinkHelper";
 import logger from "@ailoo/shared-libs/logger";
 
@@ -117,4 +118,59 @@ async function countProductsByCategory(ids: number[], domainId: number): Promise
     }
 
     return totals;
+}
+
+/**
+ * Category tabs of a product collection: the categories its products fall in, at the first level
+ * of the tree where they split (e.g. a collection with helmets and jackets shows Cascos | Ropa Calle,
+ * one with only clothing shows Chaquetas | Pantalones | Guantes ...). Ordered by number of
+ * products. The tabs filter the collection (?categories=id) instead of leaving it.
+ *
+ * Returns { collectionId, total, tabs: [{id, name, url, total}] }
+ */
+export async function getCollectionTabs(categoryService, collectionId: string, domainId: number) {
+    const empty = {collectionId, total: 0, tabs: []};
+    if (!collectionId) return empty;
+
+    let query;
+    try {
+        ({query} = await buildQueryByCollectionId({
+            collectionId, categories: [], brands: [], tags: [], sizes: [], colors: [], models: [],
+        }, domainId));
+    } catch (e) {
+        logger.error("collection tabs: unable to read collection " + collectionId + " " + e);
+        return empty;
+    }
+
+    const response: any = await getElClient().search({
+        index: getIndexName(domainId),
+        size: 0,
+        track_total_hits: true,
+        query,
+        aggs: {byCategory: {terms: {field: "categories.id", size: 2000}}},
+    });
+
+    const total = response.hits?.total?.value ?? 0;
+    const counts = new Map<number, number>();
+    for (const b of response.aggregations?.byCategory?.buckets ?? [])
+        counts.set(Number(b.key), b.doc_count);
+    if (total === 0 || counts.size === 0) return empty;
+
+    // walk down while a single category holds every product of the collection
+    let node = await categoryService.getCategoryTree(domainId);
+    let kids = [];
+    for (let depth = 0; node && depth < 10; depth++) {
+        kids = (node.children ?? []).filter(c => (counts.get(c.id) ?? 0) > 0);
+        if (kids.length === 1 && counts.get(kids[0].id) >= total)
+            node = kids[0];
+        else
+            break;
+    }
+    if (kids.length < 2) return {collectionId, total, tabs: []};
+
+    const tabs = kids
+        .map(c => ({id: c.id, name: c.name, url: linkHelper.getCategoryUrl(c), total: counts.get(c.id) ?? 0}))
+        .sort((a, b) => b.total - a.total);
+
+    return {collectionId, total, tabs};
 }
