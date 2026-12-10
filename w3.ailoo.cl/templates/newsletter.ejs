@@ -1,317 +1,132 @@
-<div style="width:100%!important;min-width:100%;box-sizing:border-box;color:#484848;font-family:'Open Sans',Helvetica,Arial,sans-serif;font-weight:normal;padding:0;margin:0;Margin:0;text-align:left;font-size:16px;line-height:1.3">
-    <table
-            style="border-spacing:0;border-collapse:collapse;padding:0;vertical-align:top;background:#fefefe;width:580px;margin:0 auto;Margin:0 auto;text-align:inherit;min-width:580px!important">
-        <tbody>
-        <tr style="padding:0;vertical-align:top;text-align:left">
-            <td style="word-wrap:break-word;border-collapse:collapse!important;vertical-align:top;color:#484848;font-family:'Open Sans',Helvetica,Arial,sans-serif;font-weight:normal;padding:0;margin:0;Margin:0;text-align:left;font-size:16px;line-height:1.3">
-
-                <!-- HEADER: Logo -->
-                <table style="border-spacing:0;border-collapse:collapse;vertical-align:top;text-align:left;margin-left:0px;padding:0;width:100%;display:table">
-                    <tbody>
-                    <tr style="padding:0;vertical-align:top;text-align:left">
-                        <th style="color:#484848;font-family:'Open Sans',Helvetica,Arial,sans-serif;font-weight:normal;padding:0;text-align:left;font-size:16px;line-height:1.3;margin:0 auto;Margin:0 auto;padding-bottom:16px;width:564px;padding-left:16px;padding-right:16px">
-                            <table style="border-spacing:0;border-collapse:collapse;padding:0;vertical-align:top;text-align:left;width:100%">
-                                <tbody>
-                                <tr style="padding:0;vertical-align:top;text-align:left">
-                                    <th style="color:#484848;font-family:'Open Sans',Helvetica,Arial,sans-serif;font-weight:normal;padding:0;margin:0;Margin:0;text-align:left;font-size:16px;line-height:1.3">
-                                        <img
-                                                src="<%= domainHelper.getLogo() %>"
-                                                alt="<%= domain.name %>"
-                                                style="outline:none;text-decoration:none;clear:both;display:block;width:auto;max-height:277px;max-width:350px!important;height:auto;margin:40px auto 24px auto">
-                                    </th>
-                                </tr>
-                                </tbody>
-                            </table>
-                        </th>
-                    </tr>
-                    </tbody>
-                </table>
-
-                <!-- TITLE -->
-                <table style="border-spacing:0;border-collapse:collapse;vertical-align:top;text-align:left;margin-left:0px;padding:0;width:100%;display:table">
-                    <tbody>
-                    <tr style="padding:0;vertical-align:top;text-align:left">
-                        <th style="color:#484848;font-family:'Open Sans',Helvetica,Arial,sans-serif;font-weight:normal;padding:0;text-align:left;font-size:16px;line-height:1.3;margin:0 auto;Margin:0 auto;padding-bottom:16px;width:564px;padding-left:16px;padding-right:16px">
-                            <table style="border-spacing:0;border-collapse:collapse;padding:0;vertical-align:top;text-align:left;width:100%">
-                                <tbody>
-                                <tr style="padding:0;vertical-align:top;text-align:left">
-                                    <th style="color:#484848;font-family:'Open Sans',Helvetica,Arial,sans-serif;font-weight:normal;padding:0;margin:0;Margin:0;text-align:left;font-size:16px;line-height:1.3">
-                                        <h1 style="padding:0;margin:0;Margin:0;text-align:left;line-height:1.3;color:#d6001c;word-wrap:normal;font-family:'Open Sans',Helvetica,Arial,sans-serif;font-weight:normal;margin-bottom:10px;Margin-bottom:10px;font-size:20px;text-transform:uppercase;padding-bottom:20px;border-bottom:1px solid #cccccc">
-                                            ¡Bienvenido a la comunidad Motomundi! 🏍️
-                                        </h1>
-                                    </th>
-                                </tr>
-                                </tbody>
-                            </table>
-                        </th>
-                    </tr>
-                    </tbody>
-                </table>
-
-                <!-- BODY -->
-                <table style="border-spacing:0;border-collapse:collapse;vertical-align:top;text-align:left;margin-left:0px;padding:0;width:100%;display:table">
-                    <tbody>
-                    <tr style="padding:0;vertical-align:top;text-align:left">
-                        <th style="color:#484848;font-family:'Open Sans',Helvetica,Arial,sans-serif;font-weight:normal;padding:0;text-align:left;font-size:16px;line-height:1.3;margin:0 auto;Margin:0 auto;padding-bottom:16px;width:564px;padding-left:16px;padding-right:16px">
-                            <table style="border-spacing:0;border-collapse:collapse;padding:0;vertical-align:top;text-align:left;width:100%">
-                                <tbody>
-                                <tr style="padding:0;vertical-align:top;text-align:left">
-                                    <th style="color:#484848;font-family:'Open Sans',Helvetica,Arial,sans-serif;font-weight:normal;padding:0;margin:0;Margin:0;text-align:left;font-size:16px;line-height:1.3">
-
-                                        <!-- Greeting -->
-                                        <p style="color:#484848;font-family:'Open Sans',Helvetica,Arial,sans-serif;font-weight:normal;padding:0;margin:0;Margin:0;text-align:left;font-size:16px;line-height:1.3;margin-bottom:10px;Margin-bottom:10px">
-                                            Hola, <strong><%= name %></strong>:</p>
-
-                                        <p style="color:#484848;font-family:'Open Sans',Helvetica,Arial,sans-serif;font-weight:normal;padding:0;margin:0;Margin:0;text-align:left;font-size:16px;line-height:1.3;margin-bottom:10px;Margin-bottom:10px">
-                                            Ya eres parte de la comunidad de <strong>Motomundi</strong>, la tienda de equipamiento para moto más grande de Chile. A partir de ahora,
-                                            <strong><%= email %></strong> será el primero en enterarse de todo lo que preparamos para ti.
-                                        </p>
-
-                                        <!-- Benefits card -->
-                                        <table style="border-spacing:0;border-collapse:collapse;padding:0;vertical-align:top;text-align:left;width:100%;background:#f9f9f9;border:1px solid #e6e6e6;border-radius:4px;margin-top:20px;margin-bottom:20px">
-                                            <tbody>
-                                            <tr style="padding:0;vertical-align:top;text-align:left">
-                                                <td style="padding:16px 20px;font-family:'Open Sans',Helvetica,Arial,sans-serif;font-size:14px;color:#484848;line-height:1.6">
-                                                    <p style="margin:0 0 12px 0;font-size:12px;text-transform:uppercase;color:#8a8a8a;font-weight:700;letter-spacing:.5px">¿Qué recibirás en tu correo?</p>
-                                                    <p style="margin:0 0 8px 0;color:#484848">
-                                                        🔥 &nbsp;<strong>Ofertas exclusivas</strong> solo para suscriptores, antes que nadie.
-                                                    </p>
-                                                    <p style="margin:0 0 8px 0;color:#484848">
-                                                        🆕 &nbsp;<strong>Nuevos productos</strong> de las mejores marcas del mercado.
-                                                    </p>
-                                                    <p style="margin:0 0 8px 0;color:#484848">
-                                                        💡 &nbsp;<strong>Consejos y guías</strong> para equiparte mejor en cada ruta.
-                                                    </p>
-                                                    <p style="margin:0 0 0 0;color:#484848">
-                                                        🎁 &nbsp;<strong>Promociones especiales</strong> en fechas clave del año.
-                                                    </p>
-                                                </td>
-                                            </tr>
-                                            </tbody>
-                                        </table>
-
-                                        <!-- CTA -->
-                                        <div style="overflow:hidden;margin-top:2rem;margin-bottom:1rem">
-                                            <center style="width:100%;min-width:532px">
-                                                <table align="center"
-                                                       style="border-spacing:0;border-collapse:collapse;padding:0;vertical-align:top;float:none;text-align:center;width:auto;margin:0 0 16px 0;Margin:0 0 16px 0">
-                                                    <tbody>
-                                                    <tr style="padding:0;vertical-align:top;text-align:left">
-                                                        <td style="word-wrap:break-word;border-collapse:collapse!important;vertical-align:top;color:#484848;font-family:'Open Sans',Helvetica,Arial,sans-serif;font-weight:normal;padding:0;margin:0;Margin:0;text-align:left;font-size:16px;line-height:1.3">
-                                                            <table style="border-spacing:0;border-collapse:collapse;padding:0;vertical-align:top;text-align:left;width:100%">
-                                                                <tbody>
-                                                                <tr style="padding:0;vertical-align:top;text-align:left">
-                                                                    <td style="word-wrap:break-word;border-collapse:collapse!important;vertical-align:top;font-family:'Open Sans',Helvetica,Arial,sans-serif;font-weight:normal;padding:0;margin:0;Margin:0;font-size:16px;line-height:1.3;text-align:left;color:#fefefe;background:#d6001c;border-radius:3px;border:none">
-                                                                        <center style="width:100%;min-width:532px">
-                                                                            <a href="<%= domainHelper.getSiteRoot() %>"
-                                                                               style="margin:0;Margin:0;text-align:center;line-height:1.3;font-weight:normal!important;font-family:'Open Sans',Helvetica,Arial,sans-serif;font-size:16px;color:#fefefe;text-decoration:none;display:inline-block;padding:8px 16px 8px 16px;border:0 solid #d6001c;border-radius:3px"
-                                                                               target="_blank">
-                                                                                Ver el catálogo completo
-                                                                            </a>
-                                                                        </center>
-                                                                    </td>
-                                                                </tr>
-                                                                </tbody>
-                                                            </table>
-                                                        </td>
-                                                        <td style="word-wrap:break-word;border-collapse:collapse!important;vertical-align:top;color:#484848;font-family:'Open Sans',Helvetica,Arial,sans-serif;font-weight:normal;margin:0;Margin:0;text-align:left;font-size:16px;line-height:1.3;width:0;padding:0!important"></td>
-                                                    </tr>
-                                                    </tbody>
-                                                </table>
-                                            </center>
-                                        </div>
-
-                                        <!-- Unsubscribe note -->
-                                        <p style="color:#8a8a8a;font-family:'Open Sans',Helvetica,Arial,sans-serif;font-weight:normal;padding:0;margin:0;Margin:0;text-align:left;font-size:14px;line-height:1.6;margin-bottom:10px;Margin-bottom:10px;margin-top:24px">
-                                            Si en algún momento deseas dejar de recibir nuestros correos, puedes <a href="<%= domainHelper.getSiteRoot() %>/newsletter/unsubscribe?email=<%= email %>" style="color:#c74044;text-decoration:none">cancelar tu suscripción aquí</a>.
-                                        </p>
-
-                                        <p style="color:#484848;font-family:'Open Sans',Helvetica,Arial,sans-serif;font-weight:normal;padding:0;margin:0;Margin:0;text-align:left;font-size:16px;line-height:1.3;margin-bottom:4px;Margin-bottom:4px;margin-top:24px">
-                                            ¡Nos vemos en la ruta!,</p>
-                                        <p style="color:#484848;font-family:'Open Sans',Helvetica,Arial,sans-serif;font-weight:normal;padding:0;margin:0;Margin:0;text-align:left;font-size:16px;line-height:1.3;margin-bottom:10px;Margin-bottom:10px">
-                                            <em>El equipo de Motomundi</em></p>
-
-                                    </th>
-                                </tr>
-                                </tbody>
-                            </table>
-                        </th>
-                    </tr>
-                    </tbody>
-                </table>
-
-                <!-- FOOTER -->
-                <table style="border-spacing:0;border-collapse:collapse;vertical-align:top;text-align:left;margin-left:0px;padding:0;width:100%;display:table">
-                    <tbody>
-                    <tr style="padding:0;vertical-align:top;text-align:left">
-                        <th style="color:#484848;font-family:'Open Sans',Helvetica,Arial,sans-serif;font-weight:normal;padding:0;text-align:left;font-size:16px;line-height:1.3;margin:0 auto;Margin:0 auto;padding-bottom:16px;width:564px;padding-left:16px;padding-right:16px">
-                            <table style="border-spacing:0;border-collapse:collapse;padding:0;vertical-align:top;text-align:left;width:100%">
-                                <tbody>
-                                <tr style="padding:0;vertical-align:top;text-align:left">
-                                    <th style="color:#484848;font-family:'Open Sans',Helvetica,Arial,sans-serif;font-weight:normal;padding:0;margin:0;Margin:0;text-align:left;font-size:16px;line-height:1.3">
-                                        <table style="border-spacing:0;border-collapse:collapse;vertical-align:top;text-align:left;border-top:1px solid #cccccc;margin-left:0px;padding:0;display:table;width:100%">
-                                            <tbody>
-                                            <tr style="padding:0;vertical-align:top;text-align:left">
-                                                <th style="color:#484848;font-family:'Open Sans',Helvetica,Arial,sans-serif;font-weight:normal;padding:0;text-align:left;font-size:16px;line-height:1.3;padding-bottom:0!important;margin:0 auto;Margin:0 auto;width:564px;padding-top:16px;padding-left:0!important;padding-right:0!important">
-                                                    <table style="border-spacing:0;border-collapse:collapse;padding:0;vertical-align:top;text-align:left;width:100%">
-                                                        <tbody>
-                                                        <tr style="padding:0;vertical-align:top;text-align:left">
-                                                            <th style="color:#484848;font-family:'Open Sans',Helvetica,Arial,sans-serif;font-weight:normal;padding:0;margin:0;Margin:0;text-align:left;font-size:16px;line-height:1.3">
-                                                                <table style="border-spacing:0;border-collapse:collapse;vertical-align:top;text-align:left;margin-left:0px;padding:0;display:table;width:100%">
-                                                                    <tbody>
-                                                                    <tr style="padding:0;vertical-align:top;text-align:left">
-                                                                        <th style="color:#484848;font-family:'Open Sans',Helvetica,Arial,sans-serif;font-weight:normal;padding:0;text-align:left;font-size:16px;line-height:1.3;padding-top:0!important;padding-bottom:12px!important;margin:0 auto;Margin:0 auto;width:564px;padding-left:0!important;padding-right:0!important">
-                                                                            <table style="border-spacing:0;border-collapse:collapse;padding:0;vertical-align:top;text-align:left;width:100%">
-                                                                                <tbody>
-                                                                                <tr style="padding:0;vertical-align:top;text-align:left">
-                                                                                    <th style="color:#484848;font-family:'Open Sans',Helvetica,Arial,sans-serif;font-weight:normal;padding:0;margin:0;Margin:0;text-align:left;font-size:16px;line-height:1.3">
-                                                                                        <table style="border-spacing:0;border-collapse:collapse;vertical-align:top;text-align:left;margin-left:0px;padding:0;display:table;width:100%">
-                                                                                            <tbody>
-                                                                                            <tr style="padding:0;vertical-align:top;text-align:left">
-                                                                                                <!-- Logo footer -->
-                                                                                                <th style="color:#484848;font-family:'Open Sans',Helvetica,Arial,sans-serif;font-weight:normal;padding:0;text-align:left;font-size:16px;line-height:1.3;margin:0 auto;Margin:0 auto;padding-bottom:16px;width:274px;padding-top:16px;padding-left:0!important;padding-right:0!important">
-                                                                                                    <table style="border-spacing:0;border-collapse:collapse;padding:0;vertical-align:top;text-align:left;width:100%">
-                                                                                                        <tbody>
-                                                                                                        <tr style="padding:0;vertical-align:top;text-align:left">
-                                                                                                            <th style="color:#484848;font-family:'Open Sans',Helvetica,Arial,sans-serif;font-weight:normal;padding:0;margin:0;Margin:0;text-align:left;font-size:16px;line-height:1.3">
-                                                                                                                <a href="<%= domainHelper.getSiteRoot() %>"
-                                                                                                                   style="font-family:'Open Sans',Helvetica,Arial,sans-serif;font-weight:normal;padding:0;margin:0;Margin:0;text-align:left;line-height:1.3;color:#c74044;text-decoration:none"
-                                                                                                                   target="_blank">
-                                                                                                                    <img
-                                                                                                                            src="<%= domainHelper.getLogo() %>"
-                                                                                                                            alt="<%= (domain.name) %> logo"
-                                                                                                                            style="outline:none;text-decoration:none;max-width:100%;clear:both;display:block;border:none;width:auto;height:26px;max-height:26px">
-                                                                                                                </a>
-                                                                                                            </th>
-                                                                                                        </tr>
-                                                                                                        </tbody>
-                                                                                                    </table>
-                                                                                                </th>
-                                                                                                <!-- Social icons -->
-                                                                                                <th style="color:#484848;font-family:'Open Sans',Helvetica,Arial,sans-serif;font-weight:normal;padding:0;text-align:left;font-size:16px;line-height:1.3;margin:0 auto;Margin:0 auto;padding-bottom:16px;width:274px;padding-top:16px;padding-left:0!important;padding-right:0!important">
-                                                                                                    <table style="border-spacing:0;border-collapse:collapse;padding:0;vertical-align:top;text-align:left;width:100%">
-                                                                                                        <tbody>
-                                                                                                        <tr style="padding:0;vertical-align:top;text-align:left">
-                                                                                                            <th style="color:#484848;font-family:'Open Sans',Helvetica,Arial,sans-serif;font-weight:normal;padding:0;margin:0;Margin:0;text-align:left;font-size:16px;line-height:1.3">
-                                                                                                                <p style="font-family:'Open Sans',Helvetica,Arial,sans-serif;font-weight:normal;padding:0;margin:0;Margin:0;line-height:1.3;Margin-bottom:10px;text-align:right;color:#8a8a8a;font-size:12px;margin-bottom:0">
-                                                                                                                    <% if(webSite.templateInstance.getConfigValue("facebook-url")) { %>
-                                                                                                                        <a href='<%= webSite.templateInstance.getConfigValue("facebook-url") %>'
-                                                                                                                           style="font-family:'Open Sans',Helvetica,Arial,sans-serif;font-weight:normal;padding:0;margin:0;Margin:0;text-align:left;line-height:1.3;color:#c74044;text-decoration:none;margin-left:2px"
-                                                                                                                           target="_blank">
-                                                                                                                            <img src="https://www.motomundi.cl/content/assets/icons/facebook.png" alt="Facebook" style="outline:none;text-decoration:none;width:auto;max-width:100%;clear:both;border:none;display:inline-block">
-                                                                                                                        </a>
-                                                                                                                    <% } %>
-                                                                                                                    <% if(webSite.templateInstance.getConfigValue("tiktok-url")) { %>
-                                                                                                                        <a href='<%= webSite.templateInstance.getConfigValue("tiktok-url") %>'
-                                                                                                                           style="font-family:'Open Sans',Helvetica,Arial,sans-serif;font-weight:normal;padding:0;margin:0;Margin:0;text-align:left;line-height:1.3;color:#c74044;text-decoration:none;margin-left:2px"
-                                                                                                                           target="_blank">
-                                                                                                                            <img src="https://www.motomundi.cl/content/assets/icons/tiktok.png" alt="TikTok" style="outline:none;text-decoration:none;width:auto;max-width:100%;clear:both;border:none;display:inline-block">
-                                                                                                                        </a>
-                                                                                                                    <% } %>
-                                                                                                                    <% if(webSite.templateInstance.getConfigValue("youtube-url")) { %>
-                                                                                                                        <a href='<%= webSite.templateInstance.getConfigValue("youtube-url") %>'
-                                                                                                                           style="font-family:'Open Sans',Helvetica,Arial,sans-serif;font-weight:normal;padding:0;margin:0;Margin:0;text-align:left;line-height:1.3;color:#c74044;text-decoration:none;margin-left:2px"
-                                                                                                                           target="_blank">
-                                                                                                                            <img src="https://www.motomundi.cl/content/assets/icons/youtube.png" alt="YouTube" style="outline:none;text-decoration:none;width:auto;max-width:100%;clear:both;border:none;display:inline-block">
-                                                                                                                        </a>
-                                                                                                                    <% } %>
-                                                                                                                    <% if(webSite.templateInstance.getConfigValue("instagram-url")) { %>
-                                                                                                                        <a href='<%= webSite.templateInstance.getConfigValue("instagram-url") %>'
-                                                                                                                           style="font-family:'Open Sans',Helvetica,Arial,sans-serif;font-weight:normal;padding:0;margin:0;Margin:0;text-align:left;line-height:1.3;color:#c74044;text-decoration:none;margin-left:2px"
-                                                                                                                           target="_blank">
-                                                                                                                            <img src="https://www.motomundi.cl/content/assets/icons/instagram.png" alt="Instagram" style="outline:none;text-decoration:none;width:auto;max-width:100%;clear:both;border:none;display:inline-block">
-                                                                                                                        </a>
-                                                                                                                    <% } %>
-                                                                                                                </p>
-                                                                                                            </th>
-                                                                                                        </tr>
-                                                                                                        </tbody>
-                                                                                                    </table>
-                                                                                                </th>
-                                                                                            </tr>
-                                                                                            </tbody>
-                                                                                        </table>
-                                                                                    </th>
-                                                                                    <th style="color:#484848;font-family:'Open Sans',Helvetica,Arial,sans-serif;font-weight:normal;margin:0;Margin:0;text-align:left;font-size:16px;line-height:1.3;width:0;padding:0!important"></th>
-                                                                                </tr>
-                                                                                </tbody>
-                                                                            </table>
-                                                                        </th>
-                                                                    </tr>
-                                                                    </tbody>
-                                                                </table>
-
-                                                                <!-- Legal footer -->
-                                                                <table style="border-spacing:0;border-collapse:collapse;vertical-align:top;text-align:left;border-top:1px solid #e6e6e6;margin-left:0px;padding:0;display:table;width:100%">
-                                                                    <tbody>
-                                                                    <tr style="padding:0;vertical-align:top;text-align:left">
-                                                                        <th style="color:#484848;font-family:'Open Sans',Helvetica,Arial,sans-serif;font-weight:normal;padding:0;text-align:left;font-size:16px;line-height:1.3;padding-bottom:0!important;margin:0 auto;Margin:0 auto;width:564px;padding-top:16px;padding-left:0!important;padding-right:0!important">
-                                                                            <table style="border-spacing:0;border-collapse:collapse;padding:0;vertical-align:top;text-align:left;width:100%">
-                                                                                <tbody>
-                                                                                <tr style="padding:0;vertical-align:top;text-align:left">
-                                                                                    <th style="color:#484848;font-family:'Open Sans',Helvetica,Arial,sans-serif;font-weight:normal;padding:0;margin:0;Margin:0;text-align:left;font-size:16px;line-height:1.3">
-                                                                                        <p style="font-family:'Open Sans',Helvetica,Arial,sans-serif;font-weight:normal;padding:0;margin:0;Margin:0;line-height:1.3;margin-bottom:10px;Margin-bottom:10px;text-align:center;color:#8a8a8a;font-size:12px">
-                                                                                            <small style="font-size:11px;color:#b0b0b0">
-                                                                                                No respondas a este mensaje. Si necesitas ponerte en contacto con nosotros, hazlo <a href="<%=domainHelper.getSiteRoot()%>/contactenos" style="font-family:'Open Sans',Helvetica,Arial,sans-serif;font-weight:normal;padding:0;margin:0;Margin:0;text-align:left;line-height:1.3;color:#c74044;text-decoration:none" target="_blank">aquí</a>.
-                                                                                            </small>
-                                                                                        </p>
-                                                                                        <p style="font-family:'Open Sans',Helvetica,Arial,sans-serif;font-weight:normal;padding:0;margin:0;Margin:0;line-height:1.3;margin-bottom:10px;Margin-bottom:10px;text-align:center;color:#8a8a8a;font-size:12px">
-                                                                                            <small style="font-size:11px;color:#b0b0b0">
-                                                                                                <span><%= formatHelper.toTitleCase(domain.name) %></span>.cl es el nombre comercial de <span><%=formatHelper.toTitleCase(domain.party.name)%></span>
-                                                                                            </small>
-                                                                                        </p>
-                                                                                        <p style="font-family:'Open Sans',Helvetica,Arial,sans-serif;font-weight:normal;padding:0;margin:0;Margin:0;line-height:1.3;margin-bottom:10px;Margin-bottom:10px;text-align:center;color:#8a8a8a;font-size:12px">
-                                                                                            <small style="font-size:11px;color:#b0b0b0">
-                                                                                                Copyright <%= new Date().getFullYear() %> © <span><%=formatHelper.toTitleCase(domain.name)%></span>. Todos los derechos reservados.
-                                                                                            </small>
-                                                                                        </p>
-                                                                                        <p style="font-family:'Open Sans',Helvetica,Arial,sans-serif;font-weight:normal;padding:0;margin:0;Margin:0;line-height:1.3;margin-bottom:10px;Margin-bottom:10px;text-align:center;color:#8a8a8a;font-size:12px">
-                                                                                            <small style="font-size:11px;color:#b0b0b0">
-                                                                                                <a href="<%=domainHelper.getSiteRoot()%>/aviso-legal" style="font-family:'Open Sans',Helvetica,Arial,sans-serif;font-weight:normal;padding:0;margin:0;Margin:0;text-align:left;line-height:1.3;color:#c74044;text-decoration:none" target="_blank">Aviso Legal</a>
-                                                                                            </small>
-                                                                                        </p>
-                                                                                        <p style="text-align:center;">
-                                                                                            <a href='https://www.ailoo.cl'>
-                                                                                                <img style="padding-top:3px;width:100px;" src="https://www.ailoo.cl/Images/ailoo-white.png"/>
-                                                                                            </a>
-                                                                                            <br/>
-                                                                                            <small style="font-size:11px;color:#b0b0b0">
-                                                                                                <a style="text-decoration:none;font-family:'Open Sans',Helvetica,Arial,sans-serif;font-weight:normal;padding:0;margin:0;Margin:0;line-height:1.3;margin-bottom:10px;Margin-bottom:10px;text-align:center;color:#8a8a8a;font-size:12px" href='https://www.ailoo.cl'>Powered by www.ailoo.cl</a>
-                                                                                            </small>
-                                                                                        </p>
-                                                                                    </th>
-                                                                                </tr>
-                                                                                </tbody>
-                                                                            </table>
-                                                                        </th>
-                                                                    </tr>
-                                                                    </tbody>
-                                                                </table>
-                                                            </th>
-                                                            <th style="color:#484848;font-family:'Open Sans',Helvetica,Arial,sans-serif;font-weight:normal;margin:0;Margin:0;text-align:left;font-size:16px;line-height:1.3;width:0;padding:0!important"></th>
-                                                        </tr>
-                                                        </tbody>
-                                                    </table>
-                                                </th>
-                                            </tr>
-                                            </tbody>
-                                        </table>
-                                    </th>
-                                    <th style="color:#484848;font-family:'Open Sans',Helvetica,Arial,sans-serif;font-weight:normal;margin:0;Margin:0;text-align:left;font-size:16px;line-height:1.3;width:0;padding:0!important"></th>
-                                </tr>
-                                </tbody>
-                            </table>
-                        </th>
-                    </tr>
-                    </tbody>
-                </table>
-                <!-- /FOOTER -->
-
-            </td>
-        </tr>
-        </tbody>
-    </table>
-    <div style="display:none;white-space:nowrap;font:15px courier;line-height:0">
-        &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp;
-    </div>
+<%
+// Optional variables:
+//   heroImageUrl  photo for the top banner, 1160 x 580 px (2:1), under 300 KB.
+//                 Without it, a dark banner with text is shown instead.
+//   heroLinkUrl   where the banner leads (default: the site)
+const siteRoot = domainHelper.getSiteRoot();
+const heroImage = locals.heroImageUrl || 'https://www.motomundi.cl/content/assetes/mails/newsletter.jpg';
+const heroLink = locals.heroLinkUrl || siteRoot;
+const firstName = (locals.name || '').trim().split(/\s+/)[0];
+const unsubscribeUrl = siteRoot + '/newsletter/unsubscribe?email=' + encodeURIComponent(email);
+const social = [
+    ['facebook-url', 'facebook', 'Facebook'],
+    ['tiktok-url', 'tiktok', 'TikTok'],
+    ['youtube-url', 'youtube', 'YouTube'],
+    ['instagram-url', 'instagram', 'Instagram'],
+];
+%><!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Bienvenido a la comunidad Motomundi</title>
+</head>
+<body style="margin:0;padding:0;background:#f4f4f4">
+<div style="display:none;max-height:0;overflow:hidden;font-size:1px;line-height:1px;color:#f4f4f4">
+    Novedades, guías y ofertas para suscriptores, antes que nadie.
 </div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f4f4f4">
+    <tr>
+        <td align="center" style="padding:16px 8px">
+            <!--[if mso]><table role="presentation" width="580" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:580px;background:#ffffff;font-family:'Open Sans',Helvetica,Arial,sans-serif;color:#484848">
+
+                <!-- Logo -->
+                <tr>
+                    <td align="center" style="padding:28px 20px 20px">
+                        <a href="<%= siteRoot %>" target="_blank" style="color:#c74044;text-decoration:none">
+                            <img src="<%= domainHelper.getLogo() %>" alt="<%= domain.name %>" width="220" style="display:block;border:0;width:220px;max-width:100%;height:auto">
+                        </a>
+                    </td>
+                </tr>
+
+                <!-- Banner -->
+                <tr>
+                    <td style="padding:0">
+                        <% if (heroImage) { %>
+                            <a href="<%= heroLink %>" target="_blank" style="text-decoration:none">
+                                <img src="<%= heroImage %>" alt="Bienvenido a la comunidad Motomundi" width="580" style="display:block;border:0;width:100%;max-width:580px;height:auto">
+                            </a>
+                        <% } else { %>
+                            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#1f1f1f">
+                                <tr>
+                                    <td style="padding:44px 28px;border-left:6px solid #d6001c">
+                                        <p style="margin:0 0 8px;font-size:13px;line-height:1.4;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#ff5a6e">Ya eres parte</p>
+                                        <p style="margin:0;font-size:30px;line-height:1.2;font-weight:700;color:#ffffff">Bienvenido a la comunidad Motomundi</p>
+                                    </td>
+                                </tr>
+                            </table>
+                        <% } %>
+                    </td>
+                </tr>
+
+                <!-- Intro -->
+                <tr>
+                    <td style="padding:28px 20px 8px;font-size:16px;line-height:1.5">
+                        <% if (heroImage) { %>
+                            <h1 style="margin:0 0 16px;font-size:24px;line-height:1.3;font-weight:700;color:#333333">Bienvenido a la comunidad Motomundi</h1>
+                        <% } %>
+                        <p style="margin:0 0 12px">Hola<% if (firstName) { %>, <strong><%= firstName %></strong><% } %>:</p>
+                        <p style="margin:0">Gracias por suscribirte. Desde ahora recibirás en <strong><%= email %></strong> lo que preparamos para quienes andan en moto.</p>
+                    </td>
+                </tr>
+
+                <!-- What you'll get -->
+                <tr>
+                    <td style="padding:20px">
+                        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f7f7f7;border:1px solid #e6e6e6">
+                            <tr>
+                                <td colspan="2" style="padding:16px 16px 6px;font-size:13px;line-height:1.4;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:#707070">Qué recibirás</td>
+                            </tr>
+                            <% [
+                                ['🔥', 'Ofertas para suscriptores', 'Antes que nadie.'],
+                                ['🆕', 'Lanzamientos', 'Lo nuevo de las marcas que distribuimos.'],
+                                ['💡', 'Guías y consejos', 'Para elegir bien tu equipo y tu talla.'],
+                                ['🎁', 'Promociones especiales', 'En las fechas clave del año.'],
+                            ].forEach(function (b) { %>
+                                <tr>
+                                    <td width="44" valign="top" align="center" style="width:44px;padding:10px 0 10px 12px;font-size:22px;line-height:1.3"><%= b[0] %></td>
+                                    <td valign="top" style="padding:10px 16px 10px 8px;font-size:15px;line-height:1.45"><strong style="color:#333333"><%= b[1] %></strong><br><span style="color:#666666"><%= b[2] %></span></td>
+                                </tr>
+                            <% }) %>
+                            <tr><td colspan="2" style="height:8px;line-height:8px;font-size:1px">&nbsp;</td></tr>
+                        </table>
+                    </td>
+                </tr>
+
+                <!-- Button -->
+                <tr>
+                    <td align="center" style="padding:8px 20px 28px">
+                        <table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0">
+                            <tr>
+                                <td align="center" style="background:#d6001c;border-radius:4px">
+                                    <a href="<%= siteRoot %>" target="_blank" style="display:inline-block;padding:14px 28px;font-size:16px;line-height:20px;font-weight:700;color:#ffffff;text-decoration:none">Ver el catálogo</a>
+                                </td>
+                            </tr>
+                        </table>
+                        <p style="margin:24px 0 0;font-size:16px;line-height:1.5">¡Nos vemos en la ruta!<br><em>El equipo de Motomundi</em></p>
+                    </td>
+                </tr>
+
+                <!-- Footer -->
+                <tr>
+                    <td align="center" style="padding:20px;border-top:1px solid #e6e6e6;font-size:12px;line-height:1.5;color:#707070;text-align:center">
+                        <p style="margin:0 0 14px">
+                            <% social.forEach(function (s) { const url = webSite.templateInstance.getConfigValue(s[0]); if (url) { %>
+                                <a href="<%= url %>" target="_blank" style="text-decoration:none"><img src="https://www.motomundi.cl/content/assets/icons/<%= s[1] %>.png" alt="<%= s[2] %>" style="display:inline-block;border:0;margin:0 2px"></a>
+                            <% } }) %>
+                        </p>
+                        <p style="margin:0 0 8px">Recibes este correo porque te suscribiste en <%= formatHelper.toTitleCase(domain.name) %>.cl. <a href="<%= unsubscribeUrl %>" target="_blank" style="color:#b5363a">Cancelar suscripción</a></p>
+                        <p style="margin:0 0 8px">No respondas a este mensaje. Si necesitas ponerte en contacto con nosotros, hazlo <a href="<%= siteRoot %>/contactenos" target="_blank" style="color:#b5363a">aquí</a>.</p>
+                        <p style="margin:0 0 8px"><%= formatHelper.toTitleCase(domain.name) %>.cl es el nombre comercial de <%= formatHelper.toTitleCase(domain.party.name) %></p>
+                        <p style="margin:0 0 14px">&copy; <%= new Date().getFullYear() %> <%= formatHelper.toTitleCase(domain.name) %> &middot; <a href="<%= siteRoot %>/aviso-legal" target="_blank" style="color:#b5363a">Aviso legal</a></p>
+                        <a href="https://www.ailoo.cl" target="_blank" style="color:#707070;text-decoration:none"><img src="https://www.ailoo.cl/Images/ailoo-white.png" alt="" width="100" style="display:block;margin:0 auto 4px;border:0;width:100px;height:auto">Powered by www.ailoo.cl</a>
+                    </td>
+                </tr>
+            </table>
+            <!--[if mso]></td></tr></table><![endif]-->
+        </td>
+    </tr>
+</table>
+</body>
+</html>
