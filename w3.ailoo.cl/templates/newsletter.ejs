@@ -4,7 +4,7 @@
 //                 Without it, a dark banner with text is shown instead.
 //   heroLinkUrl   where the banner leads (default: the site)
 const siteRoot = domainHelper.getSiteRoot();
-const heroImage = locals.heroImageUrl || 'https://cdn.motomundi.cl/content/assetes/mails/newsletter.jpg';
+const heroImage = locals.heroImageUrl || 'https://cdn.motomundi.cl/content/assets/mails/newsletter.jpg';
 const heroLink = locals.heroLinkUrl || siteRoot;
 const firstName = (locals.name || '').trim().split(/\s+/)[0];
 const unsubscribeUrl = siteRoot + '/newsletter/unsubscribe?email=' + encodeURIComponent(email);
