@@ -12,12 +12,24 @@ import {listClientContactMechanisms, OrderContactMechanisms} from "../db/ordersD
 import {findLeadByPhone, getUserDetails} from "../models/kommo.types.js";
 import sgMail from "../connections/sendmail.js";
 import {notifySalesPerson} from "../services/ordersService.js";
+import {chargeOrderPoints} from "../services/checkoutPointsService.js";
 
 const {saleOrder, orderJournal, payment, paymentApplication} = schema
 
 const router = Router(); // Create a router instead of using 'app'
 
+/** Mundipesos saved on the order are charged once the gateway accepts the payment. */
+async function chargePointsOfOrder(confirmRs: PaymentValidation, domainId: number) {
+    try {
+        await chargeOrderPoints(parseInt(confirmRs.referenceId), domainId)
+    } catch (e) {
+        logger.error(`Unable to charge mundipesos of order ${confirmRs.referenceId}: ` + e.message)
+    }
+}
+
 async function updateSaleOrderToPending(confirmRs: PaymentValidation, domainId: number) {
+    await chargePointsOfOrder(confirmRs, domainId)
+
     await drizzleDb
         .update(saleOrder)
         .set({
@@ -50,6 +62,8 @@ async function paySaleOrder(confirmRs: PaymentValidation, domainId: number) {
     if (order.state !== OrderState.Ingresado && order.state !== OrderState.DerivadoSAC) {
         return
     }
+
+    await chargePointsOfOrder(confirmRs, domainId)
 
     await drizzleDb.transaction(async (tx) => {
         await tx

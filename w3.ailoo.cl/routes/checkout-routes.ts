@@ -16,6 +16,13 @@ import container from "../container/index.js";
 import * as cartHelper from "../helpers/cart-helper.js"
 import {updateCart} from "../el/cart.js";
 import {convert} from "../services/exchangeService.js";
+import {findPointsAccountId, getPointsBalance} from "../db/pointsDb.js";
+import {
+    CHECKOUT_POINTS_RULES,
+    getOptionalJwtUser,
+    maxRedeemablePoints,
+    POINTS_ORDER_ITEM_COMMENT
+} from "../services/checkoutPointsService.js";
 
 import {Rut} from "@ailoo/shared-libs/models/rut"
 import {ShippingService} from "@ailoo/shared-libs/ShippingService";
@@ -188,6 +195,20 @@ router.post("/:domainId/checkout/create-order", async (req, res, next) => {
         let newPartyId = 0;
         let organizacion: Partial<Party> = null
 
+        // Mundipesos: only for the signed-in customer, on CLP orders. The order then belongs
+        // to that customer, so the points account charged on payment is the right one.
+        const pointsToUse = Math.max(0, Math.round(Number(rq.pointsToUse) || 0));
+        if (pointsToUse > 0) {
+            if (currency !== CHECKOUT_POINTS_RULES.currency)
+                throw new Error("Los mundipesos solo se pueden usar en compras en pesos chilenos");
+
+            const jwtUser = getOptionalJwtUser(req);
+            if (!jwtUser)
+                throw new Error("Inicia sesión para usar tus mundipesos");
+
+            rq.userId = jwtUser.id;
+        }
+
         if (rq.addresses.askForInvoice) {
 
             var orgRut: Rut = new Rut(rq.addresses.billing.rut);
@@ -247,6 +268,9 @@ router.post("/:domainId/checkout/create-order", async (req, res, next) => {
 
                 if (user != null && user.person != null)
                     person = user.person;
+
+                if (pointsToUse > 0 && (user?.domainId !== domainId || person == null))
+                    throw new Error("No encontramos tu cuenta de mundipesos");
 
                 if (person == null)
                     person = await getPartyPartial(rq.customerInformation.email, domainId);
@@ -533,6 +557,29 @@ router.post("/:domainId/checkout/create-order", async (req, res, next) => {
                         createCouponSaleOrderItem(newOrderId, appliedCoupon, currency, exchangeRate)
                     await tx.insert(saleOrderItem).values(orderItemDb);
                     orderTotal += (-1 * appliedCoupon.discount)
+                }
+
+                if (pointsToUse > 0) {
+                    const accountId = await findPointsAccountId(person.id);
+                    const balance = accountId ? await getPointsBalance(accountId) : 0;
+                    const maxPoints = maxRedeemablePoints(balance, orderTotal);
+
+                    if (pointsToUse > maxPoints) {
+                        throw new Error(maxPoints > 0
+                            ? `En esta compra puedes usar hasta ${maxPoints.toLocaleString("es-CL")} mundipesos`
+                            : "No tienes mundipesos suficientes para esta compra");
+                    }
+
+                    // The account is charged when the payment is accepted (routes.payment.confirm)
+                    await tx.insert(saleOrderItem).values({
+                        orderId: newOrderId,
+                        quantity: "1",
+                        unitPrice: -pointsToUse,
+                        unitCurrency: "CLP",
+                        type: OrderItemType.Discount,
+                        comment: POINTS_ORDER_ITEM_COMMENT,
+                    });
+                    orderTotal -= pointsToUse;
                 }
 
                 logger.info("drizzleDb.transaction 9: " + orderResult.insertId);
