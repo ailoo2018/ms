@@ -1,7 +1,7 @@
 import type {RowDataPacket} from "mysql2/promise";
 import {pool} from "../connections/mysql.js";
 
-export type PointsMovementType = "PURCHASE" | "REDEEM" | "RETURN" | "REFUND" | "REVIEW" | "OTHER";
+export type PointsMovementType = "PURCHASE" | "REDEEM" | "RETURN" | "REFUND" | "REVIEW" | "REFERRAL" | "OTHER";
 
 export interface PointsMovement {
     id: number;
@@ -29,6 +29,10 @@ export function describeMovement(description: string | null): { type: PointsMove
         return {type: "REFUND", title: "Reintegro por devolución de una compra"};
     if (/^mundipesos por opinar/i.test(text))
         return {type: "REVIEW", title: `Opinión: ${text.replace(/^[^:]*:\s*/, "") || "producto"}`};
+    if (/^mundipesos de bienvenida por referido/i.test(text))
+        return {type: "REFERRAL", title: "Bienvenida por invitación de un amigo"};
+    if (/^mundipesos por referido/i.test(text))
+        return {type: "REFERRAL", title: `Invitaste a ${text.replace(/^[^:]*:\s*/, "") || "un amigo"}`};
 
     return {type: "OTHER", title: text || "Ajuste de mundipesos"};
 }

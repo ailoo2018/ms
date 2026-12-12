@@ -23,6 +23,7 @@ import {
     maxRedeemablePoints,
     POINTS_ORDER_ITEM_COMMENT
 } from "../services/checkoutPointsService.js";
+import {attachReferralToOrder} from "../services/referralService.js";
 
 import {Rut} from "@ailoo/shared-libs/models/rut"
 import {ShippingService} from "@ailoo/shared-libs/ShippingService";
@@ -602,6 +603,17 @@ router.post("/:domainId/checkout/create-order", async (req, res, next) => {
         }
 
 
+        // Referral link of the friend (cookie read by the storefront). Never blocks the sale.
+        if (rq.referral?.code) {
+            await attachReferralToOrder({
+                orderId: result.id,
+                domainId,
+                code: rq.referral.code,
+                ip: rq.referral.ip,
+                userAgent: rq.referral.userAgent,
+            });
+        }
+
         // logger.error("drizzleDb.transaction result: " + JSON.stringify(result))
         res.json({
             id: result.id,
@@ -935,4 +947,4 @@ async function getPartyPartialByRut(rut, domainId) {
 }
 
 
-export default router
+export default router
