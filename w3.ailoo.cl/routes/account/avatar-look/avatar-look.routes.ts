@@ -15,7 +15,7 @@ import {
     listSavedLooks, openSavedLook, renameSavedLook, returnGeneration, saveAvatarLook, SavedLookRow, setBaseImage, takeGeneration,
 } from "../../../db/avatarLookDb.js";
 import {
-    absoluteImageUrl, badRequest, DAILY_LIMIT, getSlotCategoryId, isSlot, lookHash, resolveItem, SavedItem, SLOTS,
+    absoluteImageUrl, badRequest, DAILY_LIMIT, getProductSlotInfo, getSlotCategoryId, isSlot, lookHash, resolveItem, SavedItem, SLOTS,
     SlotId, toCatalogProduct,
 } from "../../../services/avatarLookService.js";
 
@@ -125,6 +125,25 @@ router.get("/:domainId/account/avatar-look/base/:gender", async (req, res, next)
         res.send(img.data);
     } catch (e) {
         sendError(res, e, next);
+    }
+});
+
+/**
+ * Product page: can this product be tried on the avatar, and in which slot? Public (the button shows before
+ * login). {slot: "helmet", label: "Casco"} or {slot: null}.
+ */
+router.get("/:domainId/avatar-look/product/:productId", async (req: any, res, next) => {
+    try {
+        const domainId = parseInt(req.params.domainId);
+        const productId = parseInt(req.params.productId);
+        if (!(productId > 0)) return res.json({slot: null});
+        const debug = req.query.debug === "1";
+        const info = await getProductSlotInfo(productId, domainId, debug);
+        const slot = info.slot;
+        if (!debug) res.setHeader("Cache-Control", "public, max-age=600");
+        res.json({slot, label: slot ? SLOTS.find(s => s.id === slot)!.label : null, ...(debug ? {debug: info.debug} : {})});
+    } catch (e) {
+        next(e);
     }
 });
 

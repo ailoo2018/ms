@@ -1,9 +1,10 @@
 import crypto from "crypto";
 import ProductImageHelper from "@ailoo/shared-libs/helpers/ProductImageHelper";
 import logger from "@ailoo/shared-libs/logger";
-import {getElClient} from "../connections/el.js";
+import {getElClient, getIndexName} from "../connections/el.js";
 import {getLink} from "../helpers/product-helper.js";
 import container from "../container/index.js";
+import categoryTreeService from "./categoryTreeService.js";
 
 /**
  * "Mi look": the customer dresses an avatar with a helmet, jacket, gloves, pants and boots, picked from the catalog,
@@ -231,4 +232,75 @@ export function toCatalogProduct(p: any, domainId: number, full?: any) {
         price: p.minPrice,
         variants: full ? colorVariants(full, domainId) : [],
     };
+}
+
+// ---------------------------------------------------------------- product page ("Pruébatelo")
+
+const productSlots = new Map<string, { slot: SlotId | null, at: number, info: ProductSlotInfo }>();
+
+/**
+ * Slot a product goes in (helmet, jacket...), from its categories, or null when it is not gear the avatar can wear.
+ * Cached 10 minutes per product: the product page asks on every visit.
+ */
+export interface ProductSlotInfo {
+    slot: SlotId | null;
+    /** Why, for ?debug=1 on the endpoint */
+    debug: { found: boolean, productCategories: number[], slotCategories: Record<string, number | null> };
+}
+
+export async function getProductSlot(productId: number, domainId: number): Promise<SlotId | null> {
+    return (await getProductSlotInfo(productId, domainId)).slot;
+}
+
+/**
+ * Slot a product goes in (helmet, jacket...): the slot whose category is one of the product's categories or one
+ * of their ancestors (category tree). null when it is not gear the avatar can wear.
+ * Cached 10 minutes per product (only positive answers and real "no"s; errors are not cached).
+ */
+export async function getProductSlotInfo(productId: number, domainId: number, skipCache = false): Promise<ProductSlotInfo> {
+    const key = `${domainId}:${productId}`;
+    const cached = productSlots.get(key);
+    if (!skipCache && cached && Date.now() - cached.at < 10 * 60_000) return cached.info;
+
+    const rs: any = await getElClient().search({
+        index: getIndexName(domainId),
+        body: {
+            query: {bool: {filter: [{term: {id: productId}}]}},
+            _source: ["id", "categories", "parentCategories"],
+            size: 1,
+        },
+    });
+    const doc = rs.hits.hits[0]?._source;
+    const ids = new Set<number>();
+    for (const c of [...(doc?.categories || []), ...(doc?.parentCategories || [])]) {
+        const id = Number(typeof c === "object" ? c?.id : c);
+        if (id > 0) ids.add(id);
+    }
+
+    // Load the category tree so ancestors can be checked too
+    let treeLoaded = false;
+    try {
+        await categoryTreeService.getTree(domainId);
+        treeLoaded = true;
+    } catch (e: any) {
+        logger.warn(`avatar-look: category tree not available: ${e.message}`);
+    }
+
+    const slotCategories: Record<string, number | null> = {};
+    let slot: SlotId | null = null;
+    for (const s of SLOTS) {
+        const categoryId = await getSlotCategoryId(s.id);
+        slotCategories[s.id] = categoryId;
+        if (slot || !categoryId) continue;
+        if (ids.has(categoryId) || (treeLoaded && [...ids].some(id => categoryTreeService.isOrHasParent(id, categoryId))))
+            slot = s.id;
+    }
+
+    const info: ProductSlotInfo = {slot, debug: {found: Boolean(doc), productCategories: [...ids], slotCategories}};
+    if (doc) {
+        productSlots.set(key, {slot, at: Date.now(), info});
+        if (productSlots.size > 5000) productSlots.clear();
+    }
+    if (!slot) logger.info(`avatar-look: product ${productId} not try-on gear (categories ${[...ids].join(",") || "none"}; slots ${JSON.stringify(slotCategories)})`);
+    return info;
 }
