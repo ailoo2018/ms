@@ -12,7 +12,8 @@ import crypto from "crypto";
 import {
     countSavedLooks, deleteAvatarLook, deleteSavedLook, ensureShareToken, findAvatarLook, findSavedLook, findSharedLook,
     generationsToday, insertSavedLook,
-    listSavedLooks, openSavedLook, renameSavedLook, returnGeneration, saveAvatarLook, SavedLookRow, setBaseImage, setBodyType,
+    listSavedLooks, openSavedLook, renameSavedLook, returnGeneration, saveAvatarLook, SavedLookRow, savedLookNames, setBaseImage,
+    setBodyType, setEditingLook, updateSavedLook,
     takeGeneration,
 } from "../../../db/avatarLookDb.js";
 import {
@@ -72,6 +73,8 @@ function lookResponse(row: Awaited<ReturnType<typeof findAvatarLook>>, defaultGe
         // The customer's own avatar (from their photo); null = generic avatar of their gender
         baseImageUrl: row?.baseImageId ? absoluteImageUrl(row.baseImageId, 1024, domainId) : null,
         updatedAt: row?.updateDate || null,
+        // Saved look being edited ("Ver mi look" updates it); null = the next one is saved as a new look
+        savedLookId: row?.savedLookId || null,
         slots: SLOTS.map(s => ({id: s.id, label: s.label})),
         dailyLimit: limit,
         remainingToday: Math.max(0, limit - usedToday),
@@ -277,6 +280,28 @@ router.post("/:domainId/account/avatar-look/saved", validateJWT, async (req: any
     }
 });
 
+/** Next free "Look N" name. */
+async function nextLookName(partyId: number): Promise<string> {
+    const names = new Set((await savedLookNames(partyId)).map(n => n.toLowerCase()));
+    let n = names.size + 1;
+    while (names.has(`look ${n}`)) n++;
+    return `Look ${n}`;
+}
+
+/**
+ * Every generated look goes to "Mis looks": it updates the saved look being edited (savedLookId) or is saved as a new
+ * look. Returns the saved look and whether it is new.
+ */
+async function storeInSavedLooks(partyId: number, domainId: number, savedLookId: number | null, name: string | null) {
+    const current = await findAvatarLook(partyId);
+    if (!current?.imageId) return null;
+    if (savedLookId && await updateSavedLook(partyId, savedLookId, current))
+        return {look: (await findSavedLook(partyId, savedLookId))!, created: false};
+    const id = await insertSavedLook(partyId, domainId, name || await nextLookName(partyId), current);
+    await setEditingLook(partyId, id);
+    return {look: (await findSavedLook(partyId, id))!, created: true};
+}
+
 // Renames a saved look: {name}
 router.put("/:domainId/account/avatar-look/saved/:id", validateJWT, async (req: any, res, next) => {
     try {
@@ -431,8 +456,9 @@ router.delete("/:domainId/account/avatar-look/personal", validateJWT, async (req
 });
 
 /**
- * Saves the look and generates its picture.
- * Body: { gender: "male"|"female", items: { helmet?: {source: "catalog", productId} | {source: "upload", imageId}
+ * Saves the look, generates its picture and keeps it in "Mis looks".
+ * Body: { gender: "male"|"female", bodyType?, savedLookId?: number|null (saved look to update; null = save as a new look;
+ *         left out = the one being edited), lookName?: name of a new saved look (default "Look N"), items: { helmet?: {source: "catalog", productId} | {source: "upload", imageId}
  *         | {source: "web", url, thumbnailUrl?, title?, pageUrl?}, jacket?, gloves?, boots? } }
  */
 router.post("/:domainId/account/avatar-look/generate", validateJWT, async (req: any, res, next) => {
@@ -456,23 +482,39 @@ router.post("/:domainId/account/avatar-look/generate", validateJWT, async (req: 
         const hash = lookHash(gender, items, baseImageId, bodyType);
         const limit = DAILY_LIMIT();
 
+        // Saved look this generation updates; a missing or deleted one means a new saved look
+        const askedId = req.body && "savedLookId" in req.body ? parseInt(req.body.savedLookId) || null : existing?.savedLookId || null;
+        const target = askedId ? await findSavedLook(partyId, askedId) : null;
+        const lookName = cleanName(req.body?.lookName) || null;
+
         const respond = async (imageId: string | null) => {
+            const saved = imageId ? await storeInSavedLooks(partyId, domainId, target?.id || null, lookName) : null;
             const used = await generationsToday(partyId);
             res.json({
                 gender, items,
                 imageUrl: imageId ? absoluteImageUrl(imageId, 1024, domainId) : null,
                 baseImageUrl,
                 bodyType,
+                savedLookId: saved?.look.id || null,
+                savedLook: saved ? savedResponse(saved.look, domainId) : null,
+                savedLookCreated: saved?.created || false,
                 dailyLimit: limit, remainingToday: Math.max(0, limit - used),
             });
         };
 
         // Nothing picked: the page shows the base avatar
-            if (Object.keys(items).length === 0) {
+        if (Object.keys(items).length === 0) {
             await saveAvatarLook(partyId, domainId, gender, items, {imageId: null, lookHash: null});
             await setBodyType(partyId, bodyType);
             return respond(null);
         }
+        // A new saved look needs room in "Mis looks": checked before spending a generation
+        if (!target && await countSavedLooks(partyId) >= MAX_SAVED())
+            return res.status(400).json({
+                code: "saved_limit",
+                message: `Tienes ${MAX_SAVED()} looks guardados, el máximo. Elimina alguno o edita uno de tus looks.`,
+            });
+
         // Same look as the saved picture: no new (paid) generation
         if (existing?.imageId && existing.lookHash === hash) {
             await saveAvatarLook(partyId, domainId, gender, items);

@@ -12,6 +12,8 @@ export interface AvatarLookRow {
     items: Record<string, any>;
     lookHash: string | null;
     imageId: string | null;
+    /** Saved look ("Mis looks") being edited: "Ver mi look" updates it. null = the next one is saved as a new look. */
+    savedLookId: number | null;
     genDate: string | null;
     genCount: number;
     updateDate: Date | null;
@@ -33,6 +35,7 @@ const toRow = (r: RowDataPacket): AvatarLookRow => {
         items,
         lookHash: r.LookHash,
         imageId: r.ImageId,
+        savedLookId: r.SavedLookId || null,
         genDate: r.GenDay,
         genCount: r.GenCount,
         updateDate: r.UpdateDate,
@@ -117,7 +120,7 @@ export async function setBaseImage(partyId: number, domainId: number, gender: st
 export async function deleteAvatarLook(partyId: number) {
     // Keep the row (and today's count) so deleting does not reset the daily limit.
     await pool.query(
-        "UPDATE avatarlook SET Items = NULL, LookHash = NULL, ImageId = NULL, UpdateDate = NOW() WHERE PartyId = ?",
+        "UPDATE avatarlook SET Items = NULL, LookHash = NULL, ImageId = NULL, SavedLookId = NULL, UpdateDate = NOW() WHERE PartyId = ?",
         [partyId]);
 }
 
@@ -186,6 +189,26 @@ export async function insertSavedLook(partyId: number, domainId: number, name: s
     return rs.insertId;
 }
 
+/** Saved look that "Ver mi look" updates; null = the next one is saved as a new look. */
+export async function setEditingLook(partyId: number, savedLookId: number | null) {
+    await pool.query("UPDATE avatarlook SET SavedLookId = ? WHERE PartyId = ?", [savedLookId, partyId]);
+}
+
+/** Replaces a saved look's picks and picture with the current look (name and public link are kept). */
+export async function updateSavedLook(partyId: number, id: number, look: AvatarLookRow): Promise<boolean> {
+    const [rs] = await pool.query<ResultSetHeader>(
+        `UPDATE avatarlooksaved SET Gender = ?, BodyType = ?, BaseImageId = ?, Items = ?, ImageId = ?, UpdateDate = NOW()
+         WHERE Id = ? AND PartyId = ?`,
+        [look.gender, look.bodyType, look.baseImageId, JSON.stringify(look.items || {}), look.imageId, id, partyId]);
+    return rs.affectedRows > 0;
+}
+
+/** Names of the customer's saved looks, to number a new "Look N". */
+export async function savedLookNames(partyId: number): Promise<string[]> {
+    const [rows] = await pool.query<RowDataPacket[]>("SELECT Name FROM avatarlooksaved WHERE PartyId = ?", [partyId]);
+    return rows.map(r => String(r.Name));
+}
+
 export async function renameSavedLook(partyId: number, id: number, name: string): Promise<boolean> {
     const [rs] = await pool.query<ResultSetHeader>(
         "UPDATE avatarlooksaved SET Name = ?, UpdateDate = NOW() WHERE Id = ? AND PartyId = ?", [name, id, partyId]);
@@ -194,20 +217,23 @@ export async function renameSavedLook(partyId: number, id: number, name: string)
 
 export async function deleteSavedLook(partyId: number, id: number): Promise<boolean> {
     const [rs] = await pool.query<ResultSetHeader>("DELETE FROM avatarlooksaved WHERE Id = ? AND PartyId = ?", [id, partyId]);
+    if (rs.affectedRows > 0)
+        await pool.query("UPDATE avatarlook SET SavedLookId = NULL WHERE PartyId = ? AND SavedLookId = ?", [partyId, id]);
     return rs.affectedRows > 0;
 }
 
 /**
- * Makes a saved look the current one: its gender, items and picture. The customer's avatar (BaseImageId) is kept,
+ * Makes a saved look the current one: its gender, items and picture, and the look that "Ver mi look" updates. The customer's avatar (BaseImageId) is kept,
  * so opening an old look never throws away the avatar made from their photo.
  */
 export async function openSavedLook(partyId: number, domainId: number, saved: SavedLookRow, lookHash: string) {
     await pool.query(
-        `INSERT INTO avatarlook (PartyId, DomainId, Gender, BodyType, Items, LookHash, ImageId, CreateDate, UpdateDate)
-         VALUES (?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+        `INSERT INTO avatarlook (PartyId, DomainId, Gender, BodyType, Items, LookHash, ImageId, SavedLookId, CreateDate, UpdateDate)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
          ON DUPLICATE KEY UPDATE Gender = VALUES(Gender), BodyType = VALUES(BodyType), Items = VALUES(Items),
-                                 LookHash = VALUES(LookHash), ImageId = VALUES(ImageId), UpdateDate = NOW()`,
-        [partyId, domainId, saved.gender, saved.bodyType, JSON.stringify(saved.items || {}), lookHash, saved.imageId]);
+                                 LookHash = VALUES(LookHash), ImageId = VALUES(ImageId), SavedLookId = VALUES(SavedLookId),
+                                 UpdateDate = NOW()`,
+        [partyId, domainId, saved.gender, saved.bodyType, JSON.stringify(saved.items || {}), lookHash, saved.imageId, saved.id]);
 }
 
 /** Public link code of a saved look; created the first time it is shared. */
