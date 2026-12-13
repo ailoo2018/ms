@@ -8,8 +8,10 @@ import {uploadImagesAilooCDN} from "../../../services/cdnService.js";
 import {productsClient} from "../../../clients/productsClient.js";
 import {profileClient, ProfileServiceError} from "../../../clients/profileClient.js";
 import container from "../../../container/index.js";
+import crypto from "crypto";
 import {
-    countSavedLooks, deleteAvatarLook, deleteSavedLook, findAvatarLook, findSavedLook, generationsToday, insertSavedLook,
+    countSavedLooks, deleteAvatarLook, deleteSavedLook, ensureShareToken, findAvatarLook, findSavedLook, findSharedLook,
+    generationsToday, insertSavedLook,
     listSavedLooks, openSavedLook, renameSavedLook, returnGeneration, saveAvatarLook, SavedLookRow, setBaseImage, takeGeneration,
 } from "../../../db/avatarLookDb.js";
 import {
@@ -212,6 +214,7 @@ function savedResponse(l: SavedLookRow, domainId: number) {
         items: l.items,
         imageUrl: absoluteImageUrl(l.imageId, 1024, domainId),
         thumbnailUrl: absoluteImageUrl(l.imageId, 300, domainId),
+        shareToken: l.shareToken,
         createdAt: l.createDate,
         updatedAt: l.updateDate,
     };
@@ -274,6 +277,63 @@ router.delete("/:domainId/account/avatar-look/saved/:id", validateJWT, async (re
         res.json({ok: true});
     } catch (e) {
         sendError(res, e, next);
+    }
+});
+
+/** 10 letters/digits, about 59 bits: not guessable. */
+function newShareToken(): string {
+    const chars = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    const bytes = crypto.randomBytes(10);
+    return Array.from(bytes, b => chars[b % chars.length]).join("");
+}
+
+// Public link of a saved look, created the first time: {token}. The page builds the URL (motomundi.cl/look/<token>).
+router.post("/:domainId/account/avatar-look/saved/:id/share", validateJWT, async (req: any, res, next) => {
+    try {
+        const domainId = parseInt(req.params.domainId);
+        const {partyId} = await getParty(req, domainId);
+        const token = await ensureShareToken(partyId, parseInt(req.params.id), newShareToken);
+        if (!token) return res.status(404).json({message: "No encontramos ese look"});
+        res.json({token});
+    } catch (e) {
+        sendError(res, e, next);
+    }
+});
+
+/**
+ * A shared look, public (no login): what motomundi.cl/look/<token> shows. Nothing about the customer is returned;
+ * of web search results only the title (their images belong to other sites).
+ */
+router.get("/:domainId/avatar-look/shared/:token", async (req: any, res, next) => {
+    try {
+        const domainId = parseInt(req.params.domainId);
+        const token = String(req.params.token || "");
+        if (!/^[A-Za-z0-9]{6,16}$/.test(token)) return res.status(404).json({message: "Este look no existe o ya no está compartido"});
+        const look = await findSharedLook(token);
+        if (!look || look.imageId == null) return res.status(404).json({message: "Este look no existe o ya no está compartido"});
+
+        const items = SLOTS.filter(s => (look.items as any)?.[s.id]).map(s => {
+            const i: any = (look.items as any)[s.id];
+            return {
+                slot: s.id,
+                label: s.label,
+                source: i.source,
+                title: i.title || s.label,
+                thumbnailUrl: i.source === "web" ? null : i.thumbnailUrl,
+                productUrl: i.source === "catalog" ? i.productUrl : null,
+                price: i.source === "catalog" ? i.price : null,
+            };
+        });
+        res.setHeader("Cache-Control", "public, max-age=300");
+        res.json({
+            name: look.name,
+            imageUrl: absoluteImageUrl(look.imageId, 1024, domainId),
+            thumbnailUrl: absoluteImageUrl(look.imageId, 300, domainId),
+            items,
+            createdAt: look.createDate,
+        });
+    } catch (e) {
+        next(e);
     }
 });
 

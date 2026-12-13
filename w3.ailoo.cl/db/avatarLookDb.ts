@@ -122,6 +122,8 @@ export interface SavedLookRow {
     baseImageId: string | null;
     items: Record<string, any>;
     imageId: string;
+    /** Code of the public link (motomundi.cl/look/<code>); null = never shared */
+    shareToken: string | null;
     createDate: Date;
     updateDate: Date;
 }
@@ -140,6 +142,7 @@ const toSaved = (r: RowDataPacket): SavedLookRow => {
         baseImageId: r.BaseImageId || null,
         items,
         imageId: r.ImageId,
+        shareToken: r.ShareToken || null,
         createDate: r.CreateDate,
         updateDate: r.UpdateDate,
     };
@@ -195,4 +198,31 @@ export async function openSavedLook(partyId: number, domainId: number, saved: Sa
          ON DUPLICATE KEY UPDATE Gender = VALUES(Gender), Items = VALUES(Items), LookHash = VALUES(LookHash),
                                  ImageId = VALUES(ImageId), UpdateDate = NOW()`,
         [partyId, domainId, saved.gender, JSON.stringify(saved.items || {}), lookHash, saved.imageId]);
+}
+
+/** Public link code of a saved look; created the first time it is shared. */
+export async function ensureShareToken(partyId: number, id: number, newToken: () => string): Promise<string | null> {
+    const look = await findSavedLook(partyId, id);
+    if (!look) return null;
+    if (look.shareToken) return look.shareToken;
+    for (let attempt = 0; attempt < 5; attempt++) {
+        const token = newToken();
+        try {
+            const [rs] = await pool.query<ResultSetHeader>(
+                "UPDATE avatarlooksaved SET ShareToken = ?, SharedDate = NOW() WHERE Id = ? AND PartyId = ? AND ShareToken IS NULL",
+                [token, id, partyId]);
+            if (rs.affectedRows > 0) return token;
+            // shared at the same time by another request
+            return (await findSavedLook(partyId, id))?.shareToken ?? null;
+        } catch (e: any) {
+            if (e?.code !== "ER_DUP_ENTRY") throw e; // same code as another look: try another one
+        }
+    }
+    throw new Error("Could not create a share code");
+}
+
+/** A shared look by its public code (no customer check: anyone with the link can see it). */
+export async function findSharedLook(token: string): Promise<SavedLookRow | null> {
+    const [rows] = await pool.query<RowDataPacket[]>("SELECT * FROM avatarlooksaved WHERE ShareToken = ?", [token]);
+    return rows[0] ? toSaved(rows[0]) : null;
 }
