@@ -93,6 +93,10 @@ async function resolveCategory(slot: SlotId): Promise<number | null> {
 
 export interface SavedItem {
     source: "catalog" | "upload" | "web";
+    /** catalog: the product photo used (a color variant or the cover) */
+    image?: string;
+    colorId?: number;
+    colorName?: string;
     /** Image sent to the generator. */
     url: string;
     /** Small image for the page. */
@@ -117,14 +121,22 @@ export async function resolveItem(slot: SlotId, raw: any, domainId: number): Pro
         if (!(productId > 0)) throw badRequest(`${slot}: productId is required`);
         const productsService: any = container.resolve("productsService");
         const [p] = await productsService.findProducts([productId], domainId);
-        const url = absoluteImageUrl(p?.image, 800, domainId);
-        if (!p || !url) throw badRequest(`${slot}: product ${productId} not found or has no image`);
+        if (!p) throw badRequest(`${slot}: product ${productId} not found`);
+        // A color variant photo ({image}) must be one of the product's own photos; otherwise the cover is used.
+        const chosen = raw.image ? (p.images || []).find((i: any) => i?.image === raw.image) : null;
+        const image = chosen?.image || p.image;
+        const url = absoluteImageUrl(image, 800, domainId);
+        if (!url) throw badRequest(`${slot}: product ${productId} has no image`);
+        const colorId = Number(chosen?.colorId) || 0;
+        const color = colorId > 0 ? colorName(p, colorId) : "";
         return {
             source,
             productId,
+            image,
+            ...(colorId > 0 ? {colorId, colorName: color} : {}),
             url,
-            thumbnailUrl: absoluteImageUrl(p.image, 300, domainId)!,
-            title: [p.brand?.name, p.name].filter(Boolean).join(" ").slice(0, 160),
+            thumbnailUrl: absoluteImageUrl(image, chosen ? 150 : 300, domainId)!,
+            title: [p.brand?.name, p.name, color].filter(Boolean).join(" ").slice(0, 160),
             productUrl: getLink(p),
             price: p.minPrice,
         };
@@ -179,13 +191,44 @@ export function badRequest(message: string) {
 
 // ---------------------------------------------------------------- catalog search
 
-export function toCatalogProduct(p: any, domainId: number) {
+/** Name of a color of the product: colors are product features whose id is the image's colorId. */
+function colorName(full: any, colorId: number): string {
+    const f = (full?.features || []).find((x: any) => x?.id === colorId);
+    return String(f?.name || f?.description || "").trim();
+}
+
+/**
+ * One entry per color of the product, with the first photo of that color (product.images[].colorId,
+ * the same photos the product page shows when a color is picked). Empty when the photos have no colors.
+ * `full` is the product as productsService.findProducts returns it (with features and images).
+ */
+export function colorVariants(full: any, domainId: number) {
+    const seen = new Set<number>();
+    const variants: { colorId: number, colorName: string, image: string, imageUrl: string, thumbnailUrl: string }[] = [];
+    for (const img of full?.images || []) {
+        const colorId = Number(img?.colorId) || 0;
+        if (!(colorId > 0) || !img?.image || seen.has(colorId)) continue;
+        seen.add(colorId);
+        variants.push({
+            colorId,
+            colorName: colorName(full, colorId),
+            image: img.image,
+            imageUrl: absoluteImageUrl(img.image, 800, domainId)!,
+            thumbnailUrl: absoluteImageUrl(img.image, 150, domainId)!,
+        });
+    }
+    return variants;
+}
+
+export function toCatalogProduct(p: any, domainId: number, full?: any) {
     return {
         id: p.id,
         name: p.name,
         brand: p.brand?.name || "",
+        image: p.image,
         imageUrl: cdnUrl(p.coverImages?.["300"]) || absoluteImageUrl(p.image, 300, domainId),
         url: p.url,
         price: p.minPrice,
+        variants: full ? colorVariants(full, domainId) : [],
     };
 }

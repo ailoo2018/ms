@@ -12,6 +12,7 @@
     "declaration": false,  // Don't generate .d.ts files
     "rootDir": "./", // Ensure this is set to keep folder structure clean
     "noImplicitAny": false, // bypass errors v2
+    "strict": false
   },
   "include": ["**/*.ts"],
   "exclude": ["node_modules", "dist", "scripts"]

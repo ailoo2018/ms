@@ -7,6 +7,7 @@ import {search, MOTOMUNDI_ORDER} from "../../../el/search.js";
 import {uploadImagesAilooCDN} from "../../../services/cdnService.js";
 import {productsClient} from "../../../clients/productsClient.js";
 import {profileClient, ProfileServiceError} from "../../../clients/profileClient.js";
+import container from "../../../container/index.js";
 import {
     countSavedLooks, deleteAvatarLook, deleteSavedLook, findAvatarLook, findSavedLook, generationsToday, insertSavedLook,
     listSavedLooks, openSavedLook, renameSavedLook, returnGeneration, saveAvatarLook, SavedLookRow, setBaseImage, takeGeneration,
@@ -145,7 +146,12 @@ router.get("/:domainId/account/avatar-look/products", validateJWT, async (req: a
             tireSpec: null, minPrice: null, maxPrice: null,
         };
         const rs: any = await search(criteria, domainId);
-        const products = (rs.products || []).filter(p => p.image).map(p => toCatalogProduct(p, domainId));
+        const found = (rs.products || []).filter(p => p.image);
+        // The search drops the features (colors); read the full products once for their color variants
+        const productsService: any = container.resolve("productsService");
+        const full: any[] = found.length ? await productsService.findProducts(found.map(p => p.id), domainId).catch(() => []) : [];
+        const fullById = new Map(full.map(f => [f.id, f]));
+        const products = found.map(p => toCatalogProduct(p, domainId, fullById.get(p.id)));
         res.json({products, total: rs.totalHits || 0, offset, limit, hasMore: offset + limit < (rs.totalHits || 0)});
     } catch (e) {
         sendError(res, e, next);
