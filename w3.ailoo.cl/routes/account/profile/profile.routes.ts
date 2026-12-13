@@ -7,6 +7,7 @@ import schema from "../../../db/schema.js";
 import {and, asc, desc, eq, ne} from "drizzle-orm";
 import crypto from "crypto";
 import {getCustomerPointsAccountBalance} from "../../../db/partyDb.js";
+import {getProfileCompletion} from "../../../services/profileCompletionService.js";
 
 const router = Router();
 const upload = multer({
@@ -88,6 +89,16 @@ router.get("/:domainId/account/profile", validateJWT, async (req, res, next) => 
             rsStr: user.person?.ridingStyles || '',
         })
 
+    } catch (e) {
+        next(e)
+    }
+})
+
+// Profile completion bar (/account/profile): percentage and the steps still pending
+router.get("/:domainId/account/profile/completion", validateJWT, async (req: any, res, next) => {
+    try {
+        const domainId = parseInt(req.params.domainId);
+        res.json(await getProfileCompletion(req.user.id, domainId));
     } catch (e) {
         next(e)
     }
@@ -260,5 +271,19 @@ router.post("/:domainId/account/avatar", upload.single('image'), validateJWT, as
         res.status(500).json({error: "Internal server error during upload."});
     }
 });
+
+// Removes the profile photo (the image stays on the CDN; the user just stops pointing to it)
+router.delete("/:domainId/account/avatar", validateJWT, async (req: any, res, next) => {
+    try {
+        await drizzleDb
+            .update(schema.user)
+            .set({avatar: null})
+            .where(eq(schema.user.id, req.user.id))
+
+        res.json({ok: true})
+    } catch (e) {
+        next(e)
+    }
+})
 
 export default router;
