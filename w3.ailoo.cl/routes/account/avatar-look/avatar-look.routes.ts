@@ -8,7 +8,8 @@ import {uploadImagesAilooCDN} from "../../../services/cdnService.js";
 import {productsClient} from "../../../clients/productsClient.js";
 import {profileClient, ProfileServiceError} from "../../../clients/profileClient.js";
 import {
-    deleteAvatarLook, findAvatarLook, generationsToday, returnGeneration, saveAvatarLook, takeGeneration,
+    countSavedLooks, deleteAvatarLook, deleteSavedLook, findAvatarLook, findSavedLook, generationsToday, insertSavedLook,
+    listSavedLooks, openSavedLook, renameSavedLook, returnGeneration, saveAvatarLook, SavedLookRow, setBaseImage, takeGeneration,
 } from "../../../db/avatarLookDb.js";
 import {
     absoluteImageUrl, badRequest, DAILY_LIMIT, getSlotCategoryId, isSlot, lookHash, resolveItem, SavedItem, SLOTS,
@@ -44,11 +45,13 @@ async function getParty(req: any, domainId: number): Promise<{ partyId: number, 
 
 /** Stores an image on the Ailoo CDN and creates the sizes the page uses. Returns its imageId. */
 async function storeImage(buffer: Buffer, mimetype: string, name: string, sizes: number[], domainId: number): Promise<string> {
+    logger.info(`avatar-look: uploading ${name} (${mimetype}, ${buffer?.length ?? 0} bytes) to ${process.env.ADMIN_URL || "http://admin"}`);
+    if (!buffer || buffer.length < 100) throw new Error(`Image to upload is empty (${buffer?.length ?? 0} bytes)`);
     const resp = await uploadImagesAilooCDN([{
         fieldname: "image", originalName: name, mimetype, size: buffer.length, buffer, encoding: "7bit",
     }], domainId);
     const imageId = resp.uploads?.[0]?.imageId;
-    if (!imageId) throw new Error("CDN upload returned no imageId");
+    if (!imageId) throw new Error(`CDN upload returned no imageId. Admin answered: ${JSON.stringify(resp).slice(0, 500)}`);
     await productsClient.createImageSizes(imageId, sizes, true, domainId);
     return imageId;
 }
@@ -59,6 +62,8 @@ function lookResponse(row: Awaited<ReturnType<typeof findAvatarLook>>, defaultGe
         gender: row?.gender && row.items ? row.gender : defaultGender,
         items: row?.items || {},
         imageUrl: row?.imageId ? absoluteImageUrl(row.imageId, 1024, domainId) : null,
+        // The customer's own avatar (from their photo); null = generic avatar of their gender
+        baseImageUrl: row?.baseImageId ? absoluteImageUrl(row.baseImageId, 1024, domainId) : null,
         updatedAt: row?.updateDate || null,
         slots: SLOTS.map(s => ({id: s.id, label: s.label})),
         dailyLimit: limit,
@@ -185,6 +190,156 @@ router.post("/:domainId/account/avatar-look/upload", validateJWT, uploadImage, a
     }
 });
 
+// ---------------------------------------------------------------- saved looks ("Mis looks")
+
+const MAX_SAVED = () => Math.max(1, parseInt(process.env.AVATAR_LOOK_MAX_SAVED || "30") || 30);
+
+function cleanName(raw: unknown): string {
+    return String(raw ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
+}
+
+function savedResponse(l: SavedLookRow, domainId: number) {
+    return {
+        id: l.id,
+        name: l.name,
+        gender: l.gender,
+        items: l.items,
+        imageUrl: absoluteImageUrl(l.imageId, 1024, domainId),
+        thumbnailUrl: absoluteImageUrl(l.imageId, 300, domainId),
+        createdAt: l.createDate,
+        updatedAt: l.updateDate,
+    };
+}
+
+// The customer's saved looks, newest first
+router.get("/:domainId/account/avatar-look/saved", validateJWT, async (req: any, res, next) => {
+    try {
+        const domainId = parseInt(req.params.domainId);
+        const {partyId} = await getParty(req, domainId);
+        const looks = await listSavedLooks(partyId);
+        res.json({looks: looks.map(l => savedResponse(l, domainId)), max: MAX_SAVED()});
+    } catch (e) {
+        sendError(res, e, next);
+    }
+});
+
+// Saves the current look with a name: {name}. Only a look whose picture is generated and up to date can be saved.
+router.post("/:domainId/account/avatar-look/saved", validateJWT, async (req: any, res, next) => {
+    try {
+        const domainId = parseInt(req.params.domainId);
+        const {partyId} = await getParty(req, domainId);
+        const name = cleanName(req.body?.name);
+        if (!name) return res.status(400).json({message: "Ponle un nombre a tu look"});
+
+        const current = await findAvatarLook(partyId);
+        if (!current?.imageId || !current.items || Object.keys(current.items).length === 0)
+            return res.status(400).json({message: "Primero crea tu look con “Ver mi look”"});
+        if (await countSavedLooks(partyId) >= MAX_SAVED())
+            return res.status(400).json({message: `Puedes guardar hasta ${MAX_SAVED()} looks. Elimina alguno para guardar este.`});
+
+        const id = await insertSavedLook(partyId, domainId, name, current);
+        res.json(savedResponse((await findSavedLook(partyId, id))!, domainId));
+    } catch (e) {
+        sendError(res, e, next);
+    }
+});
+
+// Renames a saved look: {name}
+router.put("/:domainId/account/avatar-look/saved/:id", validateJWT, async (req: any, res, next) => {
+    try {
+        const domainId = parseInt(req.params.domainId);
+        const {partyId} = await getParty(req, domainId);
+        const name = cleanName(req.body?.name);
+        if (!name) return res.status(400).json({message: "Ponle un nombre a tu look"});
+        if (!(await renameSavedLook(partyId, parseInt(req.params.id), name)))
+            return res.status(404).json({message: "No encontramos ese look"});
+        res.json(savedResponse((await findSavedLook(partyId, parseInt(req.params.id)))!, domainId));
+    } catch (e) {
+        sendError(res, e, next);
+    }
+});
+
+router.delete("/:domainId/account/avatar-look/saved/:id", validateJWT, async (req: any, res, next) => {
+    try {
+        const domainId = parseInt(req.params.domainId);
+        const {partyId} = await getParty(req, domainId);
+        if (!(await deleteSavedLook(partyId, parseInt(req.params.id))))
+            return res.status(404).json({message: "No encontramos ese look"});
+        res.json({ok: true});
+    } catch (e) {
+        sendError(res, e, next);
+    }
+});
+
+// Makes a saved look the current one (no new generation). Returns the same as GET /account/avatar-look.
+router.post("/:domainId/account/avatar-look/saved/:id/open", validateJWT, async (req: any, res, next) => {
+    try {
+        const domainId = parseInt(req.params.domainId);
+        const {partyId, gender} = await getParty(req, domainId);
+        const saved = await findSavedLook(partyId, parseInt(req.params.id));
+        if (!saved) return res.status(404).json({message: "No encontramos ese look"});
+
+        await openSavedLook(partyId, domainId, saved, lookHash(saved.gender, saved.items as any, saved.baseImageId));
+        const [row, used] = await Promise.all([findAvatarLook(partyId), generationsToday(partyId)]);
+        res.json(lookResponse(row, gender === 2 ? "female" : "male", used, domainId));
+    } catch (e) {
+        sendError(res, e, next);
+    }
+});
+
+/**
+ * The customer's own avatar: their photo (field "image", plus field "gender") is turned by profile.ailoo.cl into a
+ * full-body picture of them in the base clothing, which replaces the generic avatar. Counts as one generation.
+ * The original photo is only passed on to the generator, never stored.
+ */
+router.post("/:domainId/account/avatar-look/personal", validateJWT, uploadImage, async (req: any, res, next) => {
+    const domainId = parseInt(req.params.domainId);
+    let partyId = 0, taken = false;
+    try {
+        const gender = parseGender(req.body?.gender);
+        if (!gender) return res.status(400).json({message: "gender must be male or female"});
+        if (!req.file) return res.status(400).json({message: "No llegó ninguna foto"});
+        ({partyId} = await getParty(req, domainId));
+
+        const limit = DAILY_LIMIT();
+        if (!(await takeGeneration(partyId, domainId, limit))) {
+            return res.status(429).json({
+                code: "daily_limit",
+                message: `Puedes crear ${limit} imágenes por día. Vuelve mañana para seguir probando.`,
+            });
+        }
+        taken = true;
+
+        const img = await profileClient.personalAvatar(gender, req.file.buffer, req.file.mimetype);
+        const ext = img.mimeType === "image/jpeg" ? "jpg" : img.mimeType === "image/webp" ? "webp" : "png";
+        const baseImageId = await storeImage(img.data, img.mimeType, `avatar-${partyId}.${ext}`, [300, 1024], domainId);
+        taken = false;
+
+        await setBaseImage(partyId, domainId, gender, baseImageId);
+        logger.info(`avatar-look: party ${partyId} created personal avatar ${baseImageId}`);
+
+        const [row, used] = await Promise.all([findAvatarLook(partyId), generationsToday(partyId)]);
+        res.json(lookResponse(row, gender, used, domainId));
+    } catch (e) {
+        if (taken && partyId) await returnGeneration(partyId).catch(() => undefined);
+        sendError(res, e, next);
+    }
+});
+
+// Back to the generic avatar
+router.delete("/:domainId/account/avatar-look/personal", validateJWT, async (req: any, res, next) => {
+    try {
+        const domainId = parseInt(req.params.domainId);
+        const {partyId, gender} = await getParty(req, domainId);
+        const current = await findAvatarLook(partyId);
+        await setBaseImage(partyId, domainId, current?.gender || (gender === 2 ? "female" : "male"), null);
+        const [row, used] = await Promise.all([findAvatarLook(partyId), generationsToday(partyId)]);
+        res.json(lookResponse(row, gender === 2 ? "female" : "male", used, domainId));
+    } catch (e) {
+        sendError(res, e, next);
+    }
+});
+
 /**
  * Saves the look and generates its picture.
  * Body: { gender: "male"|"female", items: { helmet?: {source: "catalog", productId} | {source: "upload", imageId}
@@ -203,8 +358,10 @@ router.post("/:domainId/account/avatar-look/generate", validateJWT, async (req: 
             const raw = req.body?.items?.[s.id];
             if (raw) items[s.id] = await resolveItem(s.id, raw, domainId);
         }
-        const hash = lookHash(gender, items);
         const existing = await findAvatarLook(partyId);
+        const baseImageId = existing?.baseImageId || null;
+        const baseImageUrl = baseImageId ? absoluteImageUrl(baseImageId, 1024, domainId) : null;
+        const hash = lookHash(gender, items, baseImageId);
         const limit = DAILY_LIMIT();
 
         const respond = async (imageId: string | null) => {
@@ -212,12 +369,13 @@ router.post("/:domainId/account/avatar-look/generate", validateJWT, async (req: 
             res.json({
                 gender, items,
                 imageUrl: imageId ? absoluteImageUrl(imageId, 1024, domainId) : null,
+                baseImageUrl,
                 dailyLimit: limit, remainingToday: Math.max(0, limit - used),
             });
         };
 
         // Nothing picked: the page shows the base avatar
-        if (Object.keys(items).length === 0) {
+            if (Object.keys(items).length === 0) {
             await saveAvatarLook(partyId, domainId, gender, items, {imageId: null, lookHash: null});
             return respond(null);
         }
@@ -240,7 +398,8 @@ router.post("/:domainId/account/avatar-look/generate", validateJWT, async (req: 
             url: items[s.id]!.url,
             fallbackUrl: items[s.id]!.fallbackUrl,
             title: items[s.id]!.title || undefined,
-        })));
+        })), baseImageUrl);
+        logger.info(`avatar-look: profile service returned ${img.mimeType}, ${img.data.length} bytes`);
         const ext = img.mimeType === "image/jpeg" ? "jpg" : img.mimeType === "image/webp" ? "webp" : "png";
         const imageId = await storeImage(img.data, img.mimeType, `look-${partyId}.${ext}`, [300, 1024], domainId);
         taken = false;

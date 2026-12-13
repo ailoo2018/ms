@@ -6,7 +6,7 @@ import {getLink} from "../helpers/product-helper.js";
 import container from "../container/index.js";
 
 /**
- * "Mi look": the customer dresses an avatar with a helmet, jacket, gloves and boots, picked from the catalog,
+ * "Mi look": the customer dresses an avatar with a helmet, jacket, gloves, pants and boots, picked from the catalog,
  * uploaded, or found with a web image search. The images are made by profile.ailoo.cl (Gemini).
  */
 
@@ -14,6 +14,7 @@ export const SLOTS = [
     {id: "helmet", label: "Casco", friendlyUrl: "cascos-para-moto", keyword: "casco"},
     {id: "jacket", label: "Chaqueta", friendlyUrl: "chaquetas-para-moto", keyword: "chaqueta"},
     {id: "gloves", label: "Guantes", friendlyUrl: "guantes-para-moto", keyword: "guantes"},
+    {id: "pants", label: "Pantalones", friendlyUrl: "pantalones-para-moto", keyword: "pantalon"},
     {id: "boots", label: "Botas", friendlyUrl: "botas-para-moto", keyword: "botas"},
 ] as const;
 
@@ -164,10 +165,10 @@ function httpUrl(v: unknown): string | null {
     }
 }
 
-/** Same gender and same item images = same picture. */
-export function lookHash(gender: string, items: Partial<Record<SlotId, SavedItem>>): string {
+/** Same gender, same avatar and same item images = same picture. */
+export function lookHash(gender: string, items: Partial<Record<SlotId, SavedItem>>, baseImageId?: string | null): string {
     const key = SLOTS.map(s => `${s.id}=${items[s.id]?.url || ""}`).join("|");
-    return crypto.createHash("sha256").update(`${gender}|${key}`).digest("hex");
+    return crypto.createHash("sha256").update(`${gender}|base=${baseImageId || ""}|${key}`).digest("hex");
 }
 
 export function badRequest(message: string) {

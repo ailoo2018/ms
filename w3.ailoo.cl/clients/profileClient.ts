@@ -44,15 +44,27 @@ export const profileClient = {
         return {mimeType: res.headers.get("content-type") || "image/png", data: Buffer.from(await res.arrayBuffer())};
     },
 
-    /** Base avatar wearing the items: { mimeType, data } */
-    async look(gender: "male" | "female", items: LookItemRequest[]) {
+    /** Base avatar (generic, or the customer's own when baseImageUrl is given) wearing the items: { mimeType, data } */
+    async look(gender: "male" | "female", items: LookItemRequest[], baseImageUrl?: string | null) {
         const res = await fetch(`${baseUrl()}/api/avatar/look`, {
             method: "POST",
             headers: headers({"Content-Type": "application/json"}),
-            body: JSON.stringify({gender, items}),
+            body: JSON.stringify({gender, items, ...(baseImageUrl ? {baseImageUrl} : {})}),
             signal: AbortSignal.timeout(180_000),
         });
         if (!res.ok) await fail(res, "look");
+        return {mimeType: res.headers.get("content-type") || "image/png", data: Buffer.from(await res.arrayBuffer())};
+    },
+
+    /** The customer's photo turned into their own base avatar: { mimeType, data } */
+    async personalAvatar(gender: "male" | "female", photo: Buffer, mimeType: string) {
+        const res = await fetch(`${baseUrl()}/api/avatar/personal`, {
+            method: "POST",
+            headers: headers({"Content-Type": "application/json"}),
+            body: JSON.stringify({gender, imageBase64: `data:${mimeType};base64,${photo.toString("base64")}`}),
+            signal: AbortSignal.timeout(180_000),
+        });
+        if (!res.ok) await fail(res, "personalAvatar");
         return {mimeType: res.headers.get("content-type") || "image/png", data: Buffer.from(await res.arrayBuffer())};
     },
 

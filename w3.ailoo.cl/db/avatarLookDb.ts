@@ -5,6 +5,8 @@ export interface AvatarLookRow {
     partyId: number;
     domainId: number;
     gender: "male" | "female";
+    /** Personal avatar made from the customer's photo; null = generic avatar. */
+    baseImageId: string | null;
     items: Record<string, any>;
     lookHash: string | null;
     imageId: string | null;
@@ -24,6 +26,7 @@ const toRow = (r: RowDataPacket): AvatarLookRow => {
         partyId: r.PartyId,
         domainId: r.DomainId,
         gender: r.Gender === "female" ? "female" : "male",
+        baseImageId: r.BaseImageId || null,
         items,
         lookHash: r.LookHash,
         imageId: r.ImageId,
@@ -90,9 +93,106 @@ export async function generationsToday(partyId: number): Promise<number> {
     return rows[0]?.N ?? 0;
 }
 
+/**
+ * Sets (or with null removes) the customer's personal avatar. The generated look was made on the previous
+ * avatar, so it is cleared: the next "Ver mi look" makes a new one.
+ */
+export async function setBaseImage(partyId: number, domainId: number, gender: string, baseImageId: string | null) {
+    await pool.query(
+        `INSERT INTO avatarlook (PartyId, DomainId, Gender, BaseImageId, CreateDate, UpdateDate)
+         VALUES (?, ?, ?, ?, NOW(), NOW())
+         ON DUPLICATE KEY UPDATE Gender = VALUES(Gender), BaseImageId = VALUES(BaseImageId),
+                                 ImageId = NULL, LookHash = NULL, UpdateDate = NOW()`,
+        [partyId, domainId, gender, baseImageId]);
+}
+
 export async function deleteAvatarLook(partyId: number) {
     // Keep the row (and today's count) so deleting does not reset the daily limit.
     await pool.query(
         "UPDATE avatarlook SET Items = NULL, LookHash = NULL, ImageId = NULL, UpdateDate = NOW() WHERE PartyId = ?",
         [partyId]);
+}
+
+// ---------------------------------------------------------------- saved looks ("Mis looks")
+
+export interface SavedLookRow {
+    id: number;
+    name: string;
+    gender: "male" | "female";
+    baseImageId: string | null;
+    items: Record<string, any>;
+    imageId: string;
+    createDate: Date;
+    updateDate: Date;
+}
+
+const toSaved = (r: RowDataPacket): SavedLookRow => {
+    let items = {};
+    try {
+        items = r.Items ? JSON.parse(r.Items) : {};
+    } catch {
+        items = {};
+    }
+    return {
+        id: r.Id,
+        name: r.Name,
+        gender: r.Gender === "female" ? "female" : "male",
+        baseImageId: r.BaseImageId || null,
+        items,
+        imageId: r.ImageId,
+        createDate: r.CreateDate,
+        updateDate: r.UpdateDate,
+    };
+};
+
+/** The customer's saved looks, newest first. */
+export async function listSavedLooks(partyId: number): Promise<SavedLookRow[]> {
+    const [rows] = await pool.query<RowDataPacket[]>(
+        "SELECT * FROM avatarlooksaved WHERE PartyId = ? ORDER BY UpdateDate DESC, Id DESC",
+        [partyId]);
+    return rows.map(toSaved);
+}
+
+export async function countSavedLooks(partyId: number): Promise<number> {
+    const [rows] = await pool.query<RowDataPacket[]>("SELECT COUNT(*) AS N FROM avatarlooksaved WHERE PartyId = ?", [partyId]);
+    return rows[0]?.N ?? 0;
+}
+
+/** A saved look, only if it belongs to the customer. */
+export async function findSavedLook(partyId: number, id: number): Promise<SavedLookRow | null> {
+    const [rows] = await pool.query<RowDataPacket[]>(
+        "SELECT * FROM avatarlooksaved WHERE Id = ? AND PartyId = ?", [id, partyId]);
+    return rows[0] ? toSaved(rows[0]) : null;
+}
+
+export async function insertSavedLook(partyId: number, domainId: number, name: string, look: AvatarLookRow): Promise<number> {
+    const [rs] = await pool.query<ResultSetHeader>(
+        `INSERT INTO avatarlooksaved (PartyId, DomainId, Name, Gender, BaseImageId, Items, ImageId, CreateDate, UpdateDate)
+         VALUES (?, ?, ?, ?, ?, ?, ?, NOW(), NOW())`,
+        [partyId, domainId, name, look.gender, look.baseImageId, JSON.stringify(look.items || {}), look.imageId]);
+    return rs.insertId;
+}
+
+export async function renameSavedLook(partyId: number, id: number, name: string): Promise<boolean> {
+    const [rs] = await pool.query<ResultSetHeader>(
+        "UPDATE avatarlooksaved SET Name = ?, UpdateDate = NOW() WHERE Id = ? AND PartyId = ?", [name, id, partyId]);
+    return rs.affectedRows > 0;
+}
+
+export async function deleteSavedLook(partyId: number, id: number): Promise<boolean> {
+    const [rs] = await pool.query<ResultSetHeader>("DELETE FROM avatarlooksaved WHERE Id = ? AND PartyId = ?", [id, partyId]);
+    return rs.affectedRows > 0;
+}
+
+/**
+ * Makes a saved look the current one: its gender, items and picture. The customer's avatar (BaseImageId) is kept,
+ * so opening an old look never throws away the avatar made from their photo.
+ */
+export async function openSavedLook(partyId: number, domainId: number, saved: SavedLookRow, lookHash: string) {
+    await pool.query(
+        `INSERT INTO avatarlook (PartyId, DomainId, Gender, Items, LookHash, ImageId, CreateDate, UpdateDate)
+         VALUES (?, ?, ?, ?, ?, ?, NOW(), NOW())
+         ON DUPLICATE KEY UPDATE Gender = VALUES(Gender), Items = VALUES(Items), LookHash = VALUES(LookHash),
+                                 ImageId = VALUES(ImageId), UpdateDate = NOW()`,
+        [partyId, domainId, saved.gender, JSON.stringify(saved.items || {}), lookHash, saved.imageId]);
 }
