@@ -104,6 +104,9 @@ app.use(pointsRoutes);
 import inviteAFriendRoutes from "./routes/account/invite-a-friend/invite-a-friend.routes.js";
 app.use(inviteAFriendRoutes);
 
+import avatarLookRoutes from "./routes/account/avatar-look/avatar-look.routes.js";
+app.use(avatarLookRoutes);
+
 import {startReviewPointsJob} from "./services/reviewPointsService.js";
 import {startPointsNotificationJob} from "./services/pointsNotificationService.js";
 import {startReferralJob} from "./services/referralService.js";
