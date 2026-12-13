@@ -7,6 +7,8 @@ export interface AvatarLookRow {
     gender: "male" | "female";
     /** Personal avatar made from the customer's photo; null = generic avatar. */
     baseImageId: string | null;
+    /** Body type of the generic avatar (rectangle, triangle, trapezoid, oval, inverted_triangle); null = original. */
+    bodyType: string | null;
     items: Record<string, any>;
     lookHash: string | null;
     imageId: string | null;
@@ -27,6 +29,7 @@ const toRow = (r: RowDataPacket): AvatarLookRow => {
         domainId: r.DomainId,
         gender: r.Gender === "female" ? "female" : "male",
         baseImageId: r.BaseImageId || null,
+        bodyType: r.BodyType || null,
         items,
         lookHash: r.LookHash,
         imageId: r.ImageId,
@@ -61,6 +64,11 @@ export async function saveAvatarLook(partyId: number, domainId: number, gender: 
              ON DUPLICATE KEY UPDATE Gender = VALUES(Gender), Items = VALUES(Items), UpdateDate = NOW()`,
             [partyId, domainId, gender, json]);
     }
+}
+
+/** Body type of the customer's generic avatar (null = the original avatar of the gender). */
+export async function setBodyType(partyId: number, bodyType: string | null) {
+    await pool.query("UPDATE avatarlook SET BodyType = ? WHERE PartyId = ?", [bodyType, partyId]);
 }
 
 /**
@@ -120,6 +128,7 @@ export interface SavedLookRow {
     name: string;
     gender: "male" | "female";
     baseImageId: string | null;
+    bodyType: string | null;
     items: Record<string, any>;
     imageId: string;
     /** Code of the public link (motomundi.cl/look/<code>); null = never shared */
@@ -140,6 +149,7 @@ const toSaved = (r: RowDataPacket): SavedLookRow => {
         name: r.Name,
         gender: r.Gender === "female" ? "female" : "male",
         baseImageId: r.BaseImageId || null,
+        bodyType: r.BodyType || null,
         items,
         imageId: r.ImageId,
         shareToken: r.ShareToken || null,
@@ -170,9 +180,9 @@ export async function findSavedLook(partyId: number, id: number): Promise<SavedL
 
 export async function insertSavedLook(partyId: number, domainId: number, name: string, look: AvatarLookRow): Promise<number> {
     const [rs] = await pool.query<ResultSetHeader>(
-        `INSERT INTO avatarlooksaved (PartyId, DomainId, Name, Gender, BaseImageId, Items, ImageId, CreateDate, UpdateDate)
-         VALUES (?, ?, ?, ?, ?, ?, ?, NOW(), NOW())`,
-        [partyId, domainId, name, look.gender, look.baseImageId, JSON.stringify(look.items || {}), look.imageId]);
+        `INSERT INTO avatarlooksaved (PartyId, DomainId, Name, Gender, BodyType, BaseImageId, Items, ImageId, CreateDate, UpdateDate)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())`,
+        [partyId, domainId, name, look.gender, look.bodyType, look.baseImageId, JSON.stringify(look.items || {}), look.imageId]);
     return rs.insertId;
 }
 
@@ -193,11 +203,11 @@ export async function deleteSavedLook(partyId: number, id: number): Promise<bool
  */
 export async function openSavedLook(partyId: number, domainId: number, saved: SavedLookRow, lookHash: string) {
     await pool.query(
-        `INSERT INTO avatarlook (PartyId, DomainId, Gender, Items, LookHash, ImageId, CreateDate, UpdateDate)
-         VALUES (?, ?, ?, ?, ?, ?, NOW(), NOW())
-         ON DUPLICATE KEY UPDATE Gender = VALUES(Gender), Items = VALUES(Items), LookHash = VALUES(LookHash),
-                                 ImageId = VALUES(ImageId), UpdateDate = NOW()`,
-        [partyId, domainId, saved.gender, JSON.stringify(saved.items || {}), lookHash, saved.imageId]);
+        `INSERT INTO avatarlook (PartyId, DomainId, Gender, BodyType, Items, LookHash, ImageId, CreateDate, UpdateDate)
+         VALUES (?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+         ON DUPLICATE KEY UPDATE Gender = VALUES(Gender), BodyType = VALUES(BodyType), Items = VALUES(Items),
+                                 LookHash = VALUES(LookHash), ImageId = VALUES(ImageId), UpdateDate = NOW()`,
+        [partyId, domainId, saved.gender, saved.bodyType, JSON.stringify(saved.items || {}), lookHash, saved.imageId]);
 }
 
 /** Public link code of a saved look; created the first time it is shared. */

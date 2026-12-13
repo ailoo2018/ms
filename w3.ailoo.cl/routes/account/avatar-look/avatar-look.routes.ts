@@ -12,10 +12,11 @@ import crypto from "crypto";
 import {
     countSavedLooks, deleteAvatarLook, deleteSavedLook, ensureShareToken, findAvatarLook, findSavedLook, findSharedLook,
     generationsToday, insertSavedLook,
-    listSavedLooks, openSavedLook, renameSavedLook, returnGeneration, saveAvatarLook, SavedLookRow, setBaseImage, takeGeneration,
+    listSavedLooks, openSavedLook, renameSavedLook, returnGeneration, saveAvatarLook, SavedLookRow, setBaseImage, setBodyType,
+    takeGeneration,
 } from "../../../db/avatarLookDb.js";
 import {
-    absoluteImageUrl, badRequest, DAILY_LIMIT, getProductSlotInfo, getSlotCategoryId, isSlot, lookHash, resolveItem, SavedItem, SLOTS,
+    absoluteImageUrl, badRequest, BODY_TYPES, DAILY_LIMIT, parseBodyType, getProductSlotInfo, getSlotCategoryId, isSlot, lookHash, resolveItem, SavedItem, SLOTS,
     SlotId, toCatalogProduct,
 } from "../../../services/avatarLookService.js";
 
@@ -63,6 +64,9 @@ function lookResponse(row: Awaited<ReturnType<typeof findAvatarLook>>, defaultGe
     const limit = DAILY_LIMIT();
     return {
         gender: row?.gender && row.items ? row.gender : defaultGender,
+        // Body type of the generic avatar; null = original avatar of the gender
+        bodyType: row?.bodyType || null,
+        bodyTypes: BODY_TYPES,
         items: row?.items || {},
         imageUrl: row?.imageId ? absoluteImageUrl(row.imageId, 1024, domainId) : null,
         // The customer's own avatar (from their photo); null = generic avatar of their gender
@@ -119,7 +123,8 @@ router.get("/:domainId/account/avatar-look/base/:gender", async (req, res, next)
     try {
         const gender = parseGender(req.params.gender);
         if (!gender) return res.status(400).json({message: "gender must be male or female"});
-        const img = await profileClient.baseAvatar(gender);
+        // ?body=oval etc.: the generic avatar of that body type
+        const img = await profileClient.baseAvatar(gender, parseBodyType(req.query.body));
         res.setHeader("Content-Type", img.mimeType);
         res.setHeader("Cache-Control", "public, max-age=86400");
         res.send(img.data);
@@ -364,7 +369,7 @@ router.post("/:domainId/account/avatar-look/saved/:id/open", validateJWT, async 
         const saved = await findSavedLook(partyId, parseInt(req.params.id));
         if (!saved) return res.status(404).json({message: "No encontramos ese look"});
 
-        await openSavedLook(partyId, domainId, saved, lookHash(saved.gender, saved.items as any, saved.baseImageId));
+        await openSavedLook(partyId, domainId, saved, lookHash(saved.gender, saved.items as any, saved.baseImageId, saved.bodyType));
         const [row, used] = await Promise.all([findAvatarLook(partyId), generationsToday(partyId)]);
         res.json(lookResponse(row, gender === 2 ? "female" : "male", used, domainId));
     } catch (e) {
@@ -446,7 +451,9 @@ router.post("/:domainId/account/avatar-look/generate", validateJWT, async (req: 
         const existing = await findAvatarLook(partyId);
         const baseImageId = existing?.baseImageId || null;
         const baseImageUrl = baseImageId ? absoluteImageUrl(baseImageId, 1024, domainId) : null;
-        const hash = lookHash(gender, items, baseImageId);
+        // body type of the generic avatar: the one sent, or the one saved before
+        const bodyType = "bodyType" in (req.body || {}) ? parseBodyType(req.body.bodyType) : (existing?.bodyType || null);
+        const hash = lookHash(gender, items, baseImageId, bodyType);
         const limit = DAILY_LIMIT();
 
         const respond = async (imageId: string | null) => {
@@ -455,6 +462,7 @@ router.post("/:domainId/account/avatar-look/generate", validateJWT, async (req: 
                 gender, items,
                 imageUrl: imageId ? absoluteImageUrl(imageId, 1024, domainId) : null,
                 baseImageUrl,
+                bodyType,
                 dailyLimit: limit, remainingToday: Math.max(0, limit - used),
             });
         };
@@ -462,11 +470,13 @@ router.post("/:domainId/account/avatar-look/generate", validateJWT, async (req: 
         // Nothing picked: the page shows the base avatar
             if (Object.keys(items).length === 0) {
             await saveAvatarLook(partyId, domainId, gender, items, {imageId: null, lookHash: null});
+            await setBodyType(partyId, bodyType);
             return respond(null);
         }
         // Same look as the saved picture: no new (paid) generation
         if (existing?.imageId && existing.lookHash === hash) {
             await saveAvatarLook(partyId, domainId, gender, items);
+            await setBodyType(partyId, bodyType);
             return respond(existing.imageId);
         }
 
@@ -483,13 +493,14 @@ router.post("/:domainId/account/avatar-look/generate", validateJWT, async (req: 
             url: items[s.id]!.url,
             fallbackUrl: items[s.id]!.fallbackUrl,
             title: items[s.id]!.title || undefined,
-        })), baseImageUrl);
+        })), baseImageUrl, bodyType);
         logger.info(`avatar-look: profile service returned ${img.mimeType}, ${img.data.length} bytes`);
         const ext = img.mimeType === "image/jpeg" ? "jpg" : img.mimeType === "image/webp" ? "webp" : "png";
         const imageId = await storeImage(img.data, img.mimeType, `look-${partyId}.${ext}`, [300, 1024], domainId);
         taken = false;
 
         await saveAvatarLook(partyId, domainId, gender, items, {imageId, lookHash: hash});
+        await setBodyType(partyId, bodyType);
         logger.info(`avatar-look: party ${partyId} generated ${imageId} (${Object.keys(items).join(",")})`);
         return respond(imageId);
     } catch (e) {

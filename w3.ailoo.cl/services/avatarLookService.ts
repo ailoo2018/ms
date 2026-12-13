@@ -178,10 +178,18 @@ function httpUrl(v: unknown): string | null {
     }
 }
 
-/** Same gender, same avatar and same item images = same picture. */
-export function lookHash(gender: string, items: Partial<Record<SlotId, SavedItem>>, baseImageId?: string | null): string {
+/** Body types of the generic avatar (same as profile.ailoo.cl BODY_TYPES). */
+export const BODY_TYPES = ["rectangle", "triangle", "trapezoid", "oval", "inverted_triangle"] as const;
+export type BodyType = (typeof BODY_TYPES)[number];
+export const parseBodyType = (v: unknown): BodyType | null => (BODY_TYPES as readonly string[]).includes(String(v)) ? v as BodyType : null;
+
+/** Same gender, same avatar (photo, or generic of a body type) and same item images = same picture. */
+export function lookHash(gender: string, items: Partial<Record<SlotId, SavedItem>>, baseImageId?: string | null,
+                         bodyType?: string | null): string {
     const key = SLOTS.map(s => `${s.id}=${items[s.id]?.url || ""}`).join("|");
-    return crypto.createHash("sha256").update(`${gender}|base=${baseImageId || ""}|${key}`).digest("hex");
+    // the body type only matters for the generic avatar
+    const base = baseImageId ? baseImageId : bodyType ? `body:${bodyType}` : "";
+    return crypto.createHash("sha256").update(`${gender}|base=${base}|${key}`).digest("hex");
 }
 
 export function badRequest(message: string) {

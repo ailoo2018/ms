@@ -34,8 +34,8 @@ export interface LookItemRequest {
 
 export const profileClient = {
     /** Undressed avatar: { mimeType, data } */
-    async baseAvatar(gender: "male" | "female") {
-        const res = await fetch(`${baseUrl()}/api/avatar/base/${gender}`, {
+    async baseAvatar(gender: "male" | "female", bodyType?: string | null) {
+        const res = await fetch(`${baseUrl()}/api/avatar/base/${gender}${bodyType ? `?body=${encodeURIComponent(bodyType)}` : ""}`, {
             headers: headers(),
             // the first call per gender generates the image
             signal: AbortSignal.timeout(180_000),
@@ -45,11 +45,11 @@ export const profileClient = {
     },
 
     /** Base avatar (generic, or the customer's own when baseImageUrl is given) wearing the items: { mimeType, data } */
-    async look(gender: "male" | "female", items: LookItemRequest[], baseImageUrl?: string | null) {
+    async look(gender: "male" | "female", items: LookItemRequest[], baseImageUrl?: string | null, bodyType?: string | null) {
         const res = await fetch(`${baseUrl()}/api/avatar/look`, {
             method: "POST",
             headers: headers({"Content-Type": "application/json"}),
-            body: JSON.stringify({gender, items, ...(baseImageUrl ? {baseImageUrl} : {})}),
+            body: JSON.stringify({gender, items, ...(baseImageUrl ? {baseImageUrl} : bodyType ? {bodyType} : {})}),
             signal: AbortSignal.timeout(180_000),
         });
         if (!res.ok) await fail(res, "look");
