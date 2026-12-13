@@ -7,7 +7,9 @@ import schema from "../../../db/schema.js";
 import {and, asc, desc, eq, ne} from "drizzle-orm";
 import crypto from "crypto";
 import {getCustomerPointsAccountBalance} from "../../../db/partyDb.js";
-import {getProfileCompletion} from "../../../services/profileCompletionService.js";
+import {AVATAR_SIZE, getProfileCompletion} from "../../../services/profileCompletionService.js";
+import {productsClient} from "../../../clients/productsClient.js";
+import logger from "@ailoo/shared-libs/logger";
 
 const router = Router();
 const upload = multer({
@@ -255,6 +257,15 @@ router.post("/:domainId/account/avatar", upload.single('image'), validateJWT, as
 
         if (resp.uploads?.length > 0) {
             const imageId = resp.uploads[0].imageId
+
+            // Sizes the site shows (profile page, header): without them the avatar image 404s.
+            // Same as "Mi look" uploads. If it fails the avatar is not saved, so the page keeps the old one.
+            try {
+                await productsClient.createImageSizes(imageId, [100, 150, AVATAR_SIZE, 600], true, domainId)
+            } catch (e: any) {
+                logger.error(`avatar: could not create sizes of ${imageId}: ${e?.message}`)
+                return res.status(502).json({error: "No pudimos procesar la imagen. Inténtalo de nuevo."})
+            }
 
             await drizzleDb
                 .update(schema.user)

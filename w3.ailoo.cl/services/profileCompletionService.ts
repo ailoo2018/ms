@@ -3,6 +3,7 @@ import {db as drizzleDb} from "../db/drizzle.js";
 import {listPartyPostalAddresses} from "../db/partyDb.js";
 import {countSavedLooks, findAvatarLook} from "../db/avatarLookDb.js";
 import container from "../container/index.js";
+import {absoluteImageUrl, isImageId} from "./avatarLookService.js";
 
 /**
  * Profile completion shown on motomundi.cl /account/profile.
@@ -41,6 +42,28 @@ const STEPS: Omit<ProfileStep, "done">[] = [
 
 const hasText = (v: unknown, min = 1) => typeof v === "string" && v.trim().length >= min;
 
+/** Size the profile page shows (motomundi.cl avatar-container uses getImageUrl(avatar, 300)). */
+export const AVATAR_SIZE = 300;
+
+/**
+ * The avatar counts only when it is a real image id and the picture the page shows exists on the CDN:
+ * a value in user.avatar whose image cannot be loaded shows the initials, so it must not count as done.
+ * If the CDN cannot be reached the id alone decides, so a CDN hiccup does not take points away.
+ */
+async function avatarExists(avatar: unknown, domainId: number): Promise<boolean> {
+    if (!isImageId(avatar)) return false;
+    const url = absoluteImageUrl(avatar, AVATAR_SIZE, domainId);
+    if (!url) return false;
+    try {
+        const r = await fetch(url, {method: "HEAD", signal: AbortSignal.timeout(3000) as any});
+        if (r.status === 404 || r.status === 403 || r.status === 410) return false;
+        return true;
+    } catch (e: any) {
+        logger.warn(`profile-completion: could not check avatar ${url}: ${e?.message}`);
+        return true;
+    }
+}
+
 /** A failing lookup counts as "not done" instead of breaking the whole answer. */
 async function check(id: ProfileStepId, fn: () => Promise<boolean>): Promise<boolean> {
     try {
@@ -61,7 +84,8 @@ export async function getProfileCompletion(userId: number, domainId: number): Pr
     const partyId: number = person?.id || 0;
     const motorcyclesService: any = container.resolve("motorcyclesService");
 
-    const [motorcycle, gear, address] = await Promise.all([
+    const [avatar, motorcycle, gear, address] = await Promise.all([
+        check("avatar", () => avatarExists(user?.avatar, domainId)),
         check("motorcycle", async () => {
             const bikes = await motorcyclesService.listUserBikes(userId);
             return (bikes || []).some((b: any) => b?.manufacturer?.id);
@@ -84,7 +108,7 @@ export async function getProfileCompletion(userId: number, domainId: number): Pr
         // first and last name; legacy customers may only have the full name in "name"
         name: (hasText(person?.firstName) && hasText(person?.lastName))
             || (hasText(person?.name) && person.name.trim().split(/\s+/).length >= 2),
-        avatar: hasText(user?.avatar),
+        avatar,
         birthday: !!person?.birthDay,
         // 0 = not set / "prefiero no indicar"
         gender: Number(person?.gender) > 0,
