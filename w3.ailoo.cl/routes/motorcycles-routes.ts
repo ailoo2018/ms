@@ -42,7 +42,7 @@ router.get("/motorcycles/models", async (req, res, next) => {
     const brandId = parseInt(req.query.brandId)
     const filterBikeWithProducts = req.query.filterBikeWithProducts === true;
 
-    
+
     const models = await bikeClient.listModels(brandId, filterBikeWithProducts)
     res.json(models)
   }catch(err){
@@ -57,7 +57,7 @@ router.get("/motorcycles/years", async (req, res, next) => {
 
     const brandId = parseInt(req.query.brandId)
     const modelId = parseInt(req.query.modelId)
-    const filterBikeWithProducts = Boolean(req.query.filterBikeWithProducts)
+    const filterBikeWithProducts = req.query.filterBikeWithProducts === true;
 
     const models = await bikeClient.listYears(modelId, brandId, filterBikeWithProducts)
     res.json(models)
