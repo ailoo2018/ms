@@ -68,6 +68,25 @@ export const profileClient = {
         return {mimeType: res.headers.get("content-type") || "image/png", data: Buffer.from(await res.arrayBuffer())};
     },
 
+    /**
+     * Studio picture of a motorcycle ("Mi garaje"): { mimeType, data, generated }.
+     * profile.ailoo.cl keeps one per brand/model/year on disk; the first request for a bike generates it.
+     */
+    async motorcycleImage(brand: string, model: string, year: string, cachedOnly = false) {
+        const url = new URL(`${baseUrl()}/api/motorcycle-image`);
+        url.searchParams.set("brand", brand);
+        url.searchParams.set("model", model);
+        url.searchParams.set("year", year);
+        if (cachedOnly) url.searchParams.set("cachedOnly", "1");
+        const res = await fetch(url, {headers: headers(), signal: AbortSignal.timeout(cachedOnly ? 10_000 : 180_000)});
+        if (!res.ok) await fail(res, "motorcycleImage");
+        return {
+            mimeType: res.headers.get("content-type") || "image/png",
+            data: Buffer.from(await res.arrayBuffer()),
+            generated: res.headers.get("x-generated") === "1",
+        };
+    },
+
     async imageSearch(q: string, page = 0) {
         const url = new URL(`${baseUrl()}/api/image-search`);
         url.searchParams.set("q", q);
