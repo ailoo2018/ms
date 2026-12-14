@@ -1,7 +1,7 @@
 import type {RowDataPacket} from "mysql2/promise";
 import {pool} from "../connections/mysql.js";
 
-export type PointsMovementType = "PURCHASE" | "REDEEM" | "RETURN" | "REFUND" | "REVIEW" | "REFERRAL" | "OTHER";
+export type PointsMovementType = "PURCHASE" | "REDEEM" | "RETURN" | "REFUND" | "REVIEW" | "REFERRAL" | "ANSWER" | "OTHER";
 
 export interface PointsMovement {
     id: number;
@@ -33,6 +33,11 @@ export function describeMovement(description: string | null): { type: PointsMove
         return {type: "REFERRAL", title: "Bienvenida por invitación de un amigo"};
     if (/^mundipesos por referido/i.test(text))
         return {type: "REFERRAL", title: `Invitaste a ${text.replace(/^[^:]*:\s*/, "") || "un amigo"}`};
+    // Written by qna.ailoo.cl (services/points.ts) when an answer is approved, or rejected after being paid
+    if (/^mundipesos por responder/i.test(text))
+        return {type: "ANSWER", title: `Respuesta: ${text.replace(/^[^:]*:\s*/, "") || "producto"}`};
+    if (/^anulaci.n de mundipesos por responder/i.test(text))
+        return {type: "ANSWER", title: `Respuesta retirada: ${text.replace(/^[^:]*:\s*/, "") || "producto"}`};
 
     return {type: "OTHER", title: text || "Ajuste de mundipesos"};
 }

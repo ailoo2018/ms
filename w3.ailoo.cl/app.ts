@@ -107,6 +107,10 @@ app.use(inviteAFriendRoutes);
 import avatarLookRoutes from "./routes/account/avatar-look/avatar-look.routes.js";
 app.use(avatarLookRoutes);
 
+// Preguntas y respuestas de productos: forwarded to qna.ailoo.cl
+import qnaRoutes from "./routes/qna/qna.routes.js";
+app.use(qnaRoutes);
+
 import {startReviewPointsJob} from "./services/reviewPointsService.js";
 import {startPointsNotificationJob} from "./services/pointsNotificationService.js";
 import {startReferralJob} from "./services/referralService.js";
